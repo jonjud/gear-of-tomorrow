@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="PartData" format=3 uid="uid://c6fqi1xlm3jmw"]
+
+[ext_resource type="Script" uid="uid://8j22jmo8cgdg" path="res://data/part_data.gd" id="1_ocawk"]
+
+[resource]
+script = ExtResource("1_ocawk")
+metadata/_custom_type_script = "uid://8j22jmo8cgdg"

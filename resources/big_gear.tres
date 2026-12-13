@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="PartData" format=3 uid="uid://c3k15632t8pmj"]
+
+[ext_resource type="Script" uid="uid://8j22jmo8cgdg" path="res://data/part_data.gd" id="1_lua3i"]
+
+[resource]
+script = ExtResource("1_lua3i")
+name = "big gear"
+size = 3
+metadata/_custom_type_script = "uid://8j22jmo8cgdg"
