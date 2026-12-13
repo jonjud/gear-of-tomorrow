@@ -3,11 +3,40 @@ class_name Part
 
 var data : PartData
 var origin_cell : Vector2i
+var cell_size : int
+
+var is_source_connecting : bool = false
+var is_cw : bool = false
+var rotating_velocity : float #RPM
+
+func reset() -> void:
+	is_source_connecting = false
+	rotating_velocity = 0.0
+
 
 #origin cell represent thee top-left cell , cause odd can easily find middle but even can't 
 
-func setup(d : PartData, ori_cell : Vector2i) -> void:
+func setup(d : PartData, ori_cell : Vector2i,p_cell_size : int) -> void:
 	assert(d != null , "The part data an't be nully")
 	
 	data = d
 	origin_cell = ori_cell
+	cell_size = p_cell_size
+	
+	position = Vector2(
+		origin_cell.x * cell_size,
+		origin_cell.y * cell_size
+	)
+	queue_redraw()
+
+func _draw() -> void:
+	var size_px := data.size * cell_size
+	draw_rect(
+		Rect2(Vector2.ZERO, Vector2(size_px, size_px)),
+		Color.ORANGE
+	)
+	if data.is_source:
+		draw_rect(
+		Rect2(Vector2.ZERO, Vector2(size_px, size_px)),
+		Color.SIENNA
+		)

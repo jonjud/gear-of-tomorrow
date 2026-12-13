@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PartData" format=3 uid="uid://i1t55sdyv3jj"]
+
+[ext_resource type="Script" uid="uid://8j22jmo8cgdg" path="res://data/part_data.gd" id="1_b3ru8"]
+
+[resource]
+script = ExtResource("1_b3ru8")
+name = "source test"
+size = 2
+is_source = true
+metadata/_custom_type_script = "uid://8j22jmo8cgdg"

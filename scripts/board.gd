@@ -12,9 +12,25 @@ var selected_data : PartData
 var small : PartData = preload("res://resources/small_gear.tres")
 var medium : PartData = preload("res://resources/medium_gear.tres")
 var big : PartData = preload("res://resources/big_gear.tres")
+var source : PartData = preload("res://resources/sources/source_1.tres")
+
+const DIRECTIONS: Array[Vector2i] = [
+	Vector2i.RIGHT,
+	Vector2i.LEFT,
+	Vector2i.UP,
+	Vector2i.DOWN
+]
 
 func _ready() -> void:
 	selected_data = small
+	#try to calculate
+	var driver : Part = Part.new()
+	var driven : Part = Part.new()
+	driver.setup(preload("res://resources/big_gear.tres"),Vector2i(0,0),cell)
+	driven.setup(preload("res://resources/small_gear.tres"),Vector2i(3,0),cell)
+	driver.rotating_velocity = 12.0
+	driver.is_cw = true
+	operating(driver,driven)
 
 #draw for custom draw grid
 func _draw() -> void:
@@ -83,7 +99,7 @@ func try_place(c: Vector2i, data: PartData) -> void:
 			return
 	
 	var p: Part = Part.new()
-	p.setup(data, c)
+	p.setup(data, c,cell)
 	
 	# Register all occupied cells
 	for check_cell in occupied_cells:
@@ -92,6 +108,46 @@ func try_place(c: Vector2i, data: PartData) -> void:
 	add_child(p)
 	print(gears.keys())
 
+func get_neighbor_gears(p : Part) -> Array[Part]:
+	var home : Array[Vector2i] = get_occupied_cells(p.origin_cell,p.data.size)
+	# n = neighbor cell
+	var neighbors : Array[Part] = []
+	for cell in home:
+		
+		for direction in DIRECTIONS:
+			var neighbor_cell := cell + direction
+			
+			#check if it is having gear in the cell we are considering 
+			#and this if it's not empty
+			if gears.has(neighbor_cell):
+				
+				#get the part in that cell
+					var neighbor : Part = gears[neighbor_cell]
+					
+					#not self , not empty and not duplicate
+					if neighbor != p and not neighbors.has(neighbor):
+						#assign neighbor part
+						neighbors.append(neighbor)
+					
+	return neighbors
+
+func operating(driver : Part , driven : Part) -> void:
+	#N1T1 = N2T2 > N2 = N1* (T1/T2) = N1 / GR
+	#driver.reset()
+	#driven.reset()
+	driven.is_cw = !driver.is_cw
+	var gr : float = driver.data.get_gear_ratio(driven.data)
+	driven.rotating_velocity = driver.rotating_velocity / gr
+	print (driven.rotating_velocity)
+
+func check_source() -> Array[Part]:
+	var source_array : Array[Part]
+	if gears.is_empty():
+		return []
+	for gear in gears:
+		if gears[gear].data.is_source == true and not source_array.has(gears[gear]):
+			source_array.append(gears[gear])
+	return source_array
 
 func _input(event: InputEvent) -> void:
 	
@@ -101,20 +157,25 @@ func _input(event: InputEvent) -> void:
 		selected_data = medium
 	elif event.is_action_pressed("big_gear"):
 		selected_data = big
+	elif event.is_action_pressed("source"):
+		selected_data = source
+	if event.is_action_pressed("check_neighbor"):
+		var mouse_pos := pos_to_cell(get_local_mouse_position())
+		print(get_neighbor_gears(gears[mouse_pos]))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.is_pressed() and event.button_index == MOUSE_BUTTON_LEFT:
 			try_place(pos_to_cell(get_local_mouse_position()),selected_data)
 		elif event.is_pressed() and event.button_index == MOUSE_BUTTON_RIGHT:
-			if pos_to_cell(get_local_mouse_position()) not in gears:
+			var mouse_posi : Vector2i = pos_to_cell(get_local_mouse_position())
+			if  mouse_posi not in gears:
 				return
-			else: 
-				var gear_there : Part = gears[pos_to_cell(get_local_mouse_position())]
-				var occupied : Array = get_occupied_cells(gear_there.origin_cell,gear_there.data.size)
-				for i in occupied:
-					gears.erase(i)
-				gear_there.queue_free()
+			var gear_there : Part = gears[mouse_posi]
+			var occupied : Array = get_occupied_cells(gear_there.origin_cell,gear_there.data.size)
+			for i in occupied:
+				gears.erase(i)
+			gear_there.queue_free()
 			
 
 func _process(delta: float) -> void:
