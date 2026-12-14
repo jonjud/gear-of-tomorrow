@@ -138,6 +138,8 @@ func operating(driver : Part , driven : Part) -> void:
 	driven.is_cw = !driver.is_cw
 	var gr : float = driver.data.get_gear_ratio(driven.data)
 	driven.rotating_velocity = driver.rotating_velocity / gr
+	if driver.is_source_connecting:
+		driven.is_source_connecting = true
 	print (driven.rotating_velocity)
 
 func check_source() -> Array[Part]:
@@ -162,6 +164,10 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("check_neighbor"):
 		var mouse_pos := pos_to_cell(get_local_mouse_position())
 		print(get_neighbor_gears(gears[mouse_pos]))
+	if event.is_action_pressed("test_1_step"):
+		reset_all()
+		setup_source()
+		connect_dots()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -177,6 +183,54 @@ func _unhandled_input(event: InputEvent) -> void:
 				gears.erase(i)
 			gear_there.queue_free()
 			
+
+func reset_all() -> void:
+		for gear in gears:
+			gears[gear].reset()
+
+func setup_source() -> void:
+	var p_source = check_source()
+	for i in p_source:
+		i.rotating_velocity = i.data.source_rotate_speed
+		i.is_cw = i.data.is_source_cw
+		i.is_source_connecting = true
+
+#I'll change the name later
+func connect_dots() -> void:
+	var queue: Array = []
+	var visited: Array[Part] = []
+	
+	# เริ่มต้นจาก Source
+	for source in check_source():
+		visited.append(source)
+		queue.append({
+			"gear": source,
+			"driver": null
+		})
+	
+	# ไล่ประมวลผลจนกว่า Queue จะว่าง
+	while not queue.is_empty():
+		var item = queue.pop_front()
+	
+		var current: Part = item["gear"]
+		var driver: Part = item["driver"]
+	
+		# ส่งแรงจากตัวขับมายังเฟืองปัจจุบัน
+		if driver != null:
+			operating(driver, current)
+	
+		# หาเพื่อนบ้าน
+		var neighbors := get_neighbor_gears(current)
+	
+		for neighbor in neighbors:
+			if not visited.has(neighbor):
+				visited.append(neighbor)
+	
+				queue.append({
+					"gear": neighbor,
+					"driver": current
+				})
+
 
 func _process(delta: float) -> void:
 	highlight_grid()
