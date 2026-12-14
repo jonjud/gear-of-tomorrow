@@ -214,6 +214,11 @@ func connect_dots() -> void:
 	
 		var current: Part = item["gear"]
 		var driver: Part = item["driver"]
+
+		if visited.has(current)
+			continue
+
+		visited.appened(current)
 	
 		# ส่งแรงจากตัวขับมายังเฟืองปัจจุบัน
 		if driver != null:
@@ -223,8 +228,7 @@ func connect_dots() -> void:
 		var neighbors := get_neighbor_gears(current)
 	
 		for neighbor in neighbors:
-			if not visited.has(neighbor):
-				visited.append(neighbor)
+			
 	
 				queue.append({
 					"gear": neighbor,
