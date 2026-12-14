@@ -167,7 +167,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("test_1_step"):
 		reset_all()
 		setup_source()
-		connect_dots()
+		propagate_gear_motion()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -195,19 +195,19 @@ func setup_source() -> void:
 		i.is_cw = i.data.is_source_cw
 		i.is_source_connecting = true
 
-#I'll change the name later
-func connect_dots() -> void:
+#changed the name
+func propagate_gear_motion() -> void:
 	var queue: Array = []
 	var visited: Array[Part] = []
 	
-	# เริ่มต้นจาก Source
+	# start with Source
 	for source in check_source():
 		queue.append({
 			"gear": source,
 			"driver": null
 		})
 	
-	# ไล่ประมวลผลจนกว่า Queue จะว่าง
+	# processing till queue is empty
 	while not queue.is_empty():
 		var item = queue.pop_front()
 	
@@ -219,11 +219,11 @@ func connect_dots() -> void:
 
 		visited.append(current)
 	
-		# ส่งแรงจากตัวขับมายังเฟืองปัจจุบัน
+		# send the force from driver
 		if driver != null:
 			operating(driver, current)
 	
-		# หาเพื่อนบ้าน
+		# find neighbors
 		var neighbors := get_neighbor_gears(current)
 	
 		for neighbor in neighbors:
