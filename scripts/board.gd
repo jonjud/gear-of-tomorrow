@@ -13,6 +13,7 @@ var small : PartData = preload("res://resources/small_gear.tres")
 var medium : PartData = preload("res://resources/medium_gear.tres")
 var big : PartData = preload("res://resources/big_gear.tres")
 var source : PartData = preload("res://resources/sources/source_1.tres")
+var has_gear_conflict : bool = false
 
 const DIRECTIONS: Array[Vector2i] = [
 	Vector2i.RIGHT,
@@ -163,13 +164,6 @@ func _input(event: InputEvent) -> void:
 		selected_data = big
 	elif event.is_action_pressed("source"):
 		selected_data = source
-	if event.is_action_pressed("check_neighbor"):
-		var mouse_pos := pos_to_cell(get_local_mouse_position())
-		print(get_neighbor_gears(gears[mouse_pos]))
-	if event.is_action_pressed("test_1_step"):
-		reset_all()
-		setup_source()
-		propagate_gear_motion()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -249,10 +243,28 @@ func is_gear_conflict(a : Part , b : Part) -> bool:
 		return true
 	return false
 
+#Check the whole grid
+func check_gears_conflict() -> void:
+	var all_unique_gear: Array[Part] = []
+	for gear in gears.values():
+		if not gear.is_source_connecting:
+			continue
+		if not all_unique_gear.has(gear):
+			all_unique_gear.append(gear)
+	for i in all_unique_gear:
+		for j in get_neighbor_gears(i):
+			if is_gear_conflict(i, j):
+				has_gear_conflict = true
+				i.is_conflicting = true
+				j.is_conflicting = true
+
+
 func initialize_gear_system() -> void:
+	has_gear_conflict = false
 	reset_all()
 	setup_source()
 	propagate_gear_motion()
+	check_gears_conflict()
 
 func _process(delta: float) -> void:
 	highlight_grid()

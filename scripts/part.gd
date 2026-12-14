@@ -8,10 +8,12 @@ var cell_size : int
 var is_source_connecting : bool = false
 var is_cw : bool = false
 var rotating_velocity : float #RPM
+var is_conflicting : bool = false
 
 func reset() -> void:
 	is_source_connecting = false
 	rotating_velocity = 0.0
+	is_conflicting = false
 
 
 #origin cell represent thee top-left cell , cause odd can easily find middle but even can't 
