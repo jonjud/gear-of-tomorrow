@@ -202,7 +202,6 @@ func connect_dots() -> void:
 	
 	# เริ่มต้นจาก Source
 	for source in check_source():
-		visited.append(source)
 		queue.append({
 			"gear": source,
 			"driver": null
@@ -215,10 +214,10 @@ func connect_dots() -> void:
 		var current: Part = item["gear"]
 		var driver: Part = item["driver"]
 
-		if visited.has(current)
+		if visited.has(current):
 			continue
 
-		visited.appened(current)
+		visited.append(current)
 	
 		# ส่งแรงจากตัวขับมายังเฟืองปัจจุบัน
 		if driver != null:
