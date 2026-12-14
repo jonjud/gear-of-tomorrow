@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="LevelData" format=3 uid="uid://dj2h8r3tdr5l1"]
+
+[ext_resource type="Script" uid="uid://iqivh4nnpnf0" path="res://data/objective_data.gd" id="1_eesxb"]
+[ext_resource type="Script" uid="uid://chiu2sdnimpao" path="res://data/level_data.gd" id="2_oljre"]
+[ext_resource type="Script" uid="uid://2b7lfnt6hffh" path="res://data/source_data.gd" id="3_41rx2"]
+[ext_resource type="Resource" uid="uid://daqn3l6q8xk5" path="res://resources/sources/s/s_1.tres" id="4_oljre"]
+
+[resource]
+script = ExtResource("2_oljre")
+level_key = &"lvl1"
+level_description_key = &"for test"
+source_data = Array[ExtResource("3_41rx2")]([ExtResource("4_oljre")])
+metadata/_custom_type_script = "uid://chiu2sdnimpao"

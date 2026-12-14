@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SourceData" format=3 uid="uid://dlr3i18lvmhnt"]
+
+[ext_resource type="Resource" uid="uid://c6fqi1xlm3jmw" path="res://resources/small_gear.tres" id="1_k6o5c"]
+[ext_resource type="Script" uid="uid://2b7lfnt6hffh" path="res://data/source_data.gd" id="2_i7lqu"]
+
+[resource]
+script = ExtResource("2_i7lqu")
+s_part = ExtResource("1_k6o5c")
+s_placed_cell = Vector2i(2, 4)
+s_velocity = 20.0
+s_is_cw = true
+metadata/_custom_type_script = "uid://2b7lfnt6hffh"

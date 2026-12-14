@@ -24,14 +24,11 @@ const DIRECTIONS: Array[Vector2i] = [
 
 func _ready() -> void:
 	selected_data = small
-	#try to calculate
-	var driver : Part = Part.new()
-	var driven : Part = Part.new()
-	driver.setup(preload("res://resources/big_gear.tres"),Vector2i(0,0),cell)
-	driven.setup(preload("res://resources/small_gear.tres"),Vector2i(3,0),cell)
-	driver.rotating_velocity = 12.0
-	driver.is_cw = true
-	operating(driver,driven)
+	var test_source: SourceData = preload("res://resources/sources/s/s_1.tres")
+	#var test_source_2: SourceData = preload("res://resources/sources/s/s_2.tres")
+	create_source(test_source)
+	#create_source(test_source_2)
+	initialize_gear_system()
 
 #draw for custom draw grid
 func _draw() -> void:
@@ -99,17 +96,74 @@ func try_place(c: Vector2i, data: PartData) -> void:
 		if gears.has(check_cell): #there's an occupied cell in gears dict
 			return
 	
-	var p: Part = Part.new()
-	p.setup(data, c,cell)
-	
-	# Register all occupied cells
-	for check_cell in occupied_cells:
-		gears[check_cell] = p
-	
-	add_child(p)
+	var p : Part = create_part(c,data)
 	#start gearing
 	initialize_gear_system()
-	print(gears.keys())
+
+func create_source(source_data : SourceData) -> Part:
+	var p : Part = create_part(source_data.s_placed_cell,source_data.s_part)
+	p.is_source = true
+	p.is_locked = true
+	p.source_initial_velocity = source_data.s_velocity
+	p.source_initial_is_cw = source_data.s_is_cw
+	
+	return p
+
+func create_objective(obj_data : ObjectiveData) -> Part:
+	var p : Part = create_part(obj_data.obj_placed_cell,obj_data.obj_part)
+	p.is_locked = true
+	p.objective_data = obj_data
+	return p
+
+#Seperate the create function fom try place
+func create_part(c : Vector2i , data : PartData) -> Part:
+	var part : Part = Part.new()
+	part.setup(data,c,cell)
+	
+	var occupied : Array[Vector2i] = get_occupied_cells(c,data.size)
+	for check_cell in occupied:
+		gears[check_cell] = part #tell the system that the cell that occupied here were this part
+	add_child(part)
+	return part
+
+func clear_level() -> void:
+	# Collect unique Part instances
+	var parts: Array[Part] = []
+	for gear in gears.values():
+		if not parts.has(gear):
+			parts.append(gear)
+
+	# Remove all Part nodes
+	for part in parts:
+		part.queue_free()
+
+	# Clear grid data
+	gears.clear()
+
+	# Reset board state
+	has_gear_conflict = false
+
+
+func load_level(level_data: LevelData) -> void:
+	# Clear previous level
+	clear_level()
+	# Set grid size
+	columns = level_data.grid_size.x
+	rows = level_data.grid_size.y
+	queue_redraw()
+	var index := 0
+	for source_data in level_data.source_data:
+		if source_data.s_part == null:
+			push_error("Level %s: Source at index %d has no PartData." % [level_data.level_key, index])
+			return
+		create_source(source_data)
+		index += 1
+	# Create objectives
+	for objective in level_data.objective_data:
+		create_objective(objective)
+	# Calculate gear system
+	initialize_gear_system()
+
 
 func get_neighbor_gears(p : Part) -> Array[Part]:
 	var home : Array[Vector2i] = get_occupied_cells(p.origin_cell,p.data.size)
@@ -150,7 +204,7 @@ func check_source() -> Array[Part]:
 	if gears.is_empty():
 		return []
 	for gear in gears:
-		if gears[gear].data.is_source == true and not source_array.has(gears[gear]):
+		if gears[gear].is_source == true and not source_array.has(gears[gear]):
 			source_array.append(gears[gear])
 	return source_array
 
@@ -175,6 +229,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			var gear_there : Part = gears[mouse_posi]
 			var occupied : Array = get_occupied_cells(gear_there.origin_cell,gear_there.data.size)
+			if gear_there.is_locked:
+				return
 			for i in occupied:
 				gears.erase(i)
 			gear_there.queue_free()
@@ -187,10 +243,10 @@ func reset_all() -> void:
 
 func setup_source() -> void:
 	var p_source = check_source()
-	for i in p_source:
-		i.rotating_velocity = i.data.source_rotate_speed
-		i.is_cw = i.data.is_source_cw
-		i.is_source_connecting = true
+	for part in p_source:
+		part.rotating_velocity = part.source_initial_velocity
+		part.is_cw = part.source_initial_is_cw
+		part.is_source_connecting = true
 
 #changed the name
 func propagate_gear_motion() -> void:

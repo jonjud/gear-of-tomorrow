@@ -5,10 +5,25 @@ var data : PartData
 var origin_cell : Vector2i
 var cell_size : int
 
+
+# Initial values actually purpos is not to get delete
+var source_initial_velocity: float = 0.0
+var source_initial_is_cw: bool = true
+
+var is_source : bool = false
+#To lock player from delete it 
+var is_locked : bool = false
+
+#Objectivius
+var objective_data: ObjectiveData
+
+
+#runtime values
 var is_source_connecting : bool = false
 var is_cw : bool = false
 var rotating_velocity : float #RPM
 var is_conflicting : bool = false
+
 
 func reset() -> void:
 	is_source_connecting = false
@@ -37,7 +52,7 @@ func _draw() -> void:
 		Rect2(Vector2.ZERO, Vector2(size_px, size_px)),
 		Color.ORANGE
 	)
-	if data.is_source:
+	if is_source:
 		draw_rect(
 		Rect2(Vector2.ZERO, Vector2(size_px, size_px)),
 		Color.SIENNA
