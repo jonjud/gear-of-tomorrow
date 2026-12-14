@@ -236,6 +236,19 @@ func propagate_gear_motion() -> void:
 					"gear": neighbor,
 					"driver": current
 				})
+
+func is_gear_conflict(a : Part , b : Part) -> bool:
+	#Checking Direction of Rotation
+	if a.is_cw == b.is_cw:
+		return true
+	#Checking the velocity
+	#Using N1T1 = N2T2
+	var a_velo : float = a.rotating_velocity * a.data.teeth
+	var b_velo : float = b.rotating_velocity * b.data.teeth
+	if not is_equal_approx(a_velo,b_velo):
+		return true
+	return false
+
 func initialize_gear_system() -> void:
 	reset_all()
 	setup_source()
