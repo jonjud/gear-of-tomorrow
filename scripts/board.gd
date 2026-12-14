@@ -106,6 +106,8 @@ func try_place(c: Vector2i, data: PartData) -> void:
 		gears[check_cell] = p
 	
 	add_child(p)
+	#start gearing
+	initialize_gear_system()
 	print(gears.keys())
 
 func get_neighbor_gears(p : Part) -> Array[Part]:
@@ -182,6 +184,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			for i in occupied:
 				gears.erase(i)
 			gear_there.queue_free()
+			initialize_gear_system()
 			
 
 func reset_all() -> void:
@@ -233,7 +236,10 @@ func propagate_gear_motion() -> void:
 					"gear": neighbor,
 					"driver": current
 				})
-
+func initialize_gear_system() -> void:
+	reset_all()
+	setup_source()
+	propagate_gear_motion()
 
 func _process(delta: float) -> void:
 	highlight_grid()
