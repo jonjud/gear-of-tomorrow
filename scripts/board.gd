@@ -115,6 +115,28 @@ func create_objective(obj_data : ObjectiveData) -> Part:
 	p.objective_data = obj_data
 	return p
 
+func get_objective_status(target: Part) -> ObjectiveStatus:
+    var objective: ObjectiveData = target.objective_data
+
+    # Check Source connection
+    if not target.is_source_connecting:
+        return ObjectiveStatus.NOT_CONNECTED
+
+    # Check rotation direction
+    if target.is_cw != objective.obj_req_is_cw:
+        return ObjectiveStatus.WRONG_DIRECTION
+
+    # Check rotation velocity
+    var velocity_difference: float = abs(
+        target.rotating_velocity - objective.obj_req_velocity
+    )
+
+    if velocity_difference > objective.obj_tolerance:
+        return ObjectiveStatus.WRONG_VELOCITY
+
+    # All specifications passed
+    return ObjectiveStatus.PASSED_SPEC
+
 #Seperate the create function fom try place
 func create_part(c : Vector2i , data : PartData) -> Part:
 	var part : Part = Part.new()
