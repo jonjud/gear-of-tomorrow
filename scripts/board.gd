@@ -22,6 +22,13 @@ const DIRECTIONS: Array[Vector2i] = [
 	Vector2i.DOWN
 ]
 
+enum ObjectiveStatus {
+    PASSED_SPEC,
+    WRONG_DIRECTION,
+    WRONG_VELOCITY,
+    NOT_CONNECTED
+}
+
 func _ready() -> void:
 	selected_data = small
 	var test_source: SourceData = preload("res://resources/sources/s/s_1.tres")
