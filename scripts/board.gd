@@ -353,6 +353,22 @@ func get_unique_parts() -> Array[Part]:
 
     return parts
 
+func all_passed(targets: Array[Part]) -> bool:
+    # A level must have at least one objective
+    if targets.is_empty():
+        return false
+
+    # Check gear conflict state
+    if has_gear_conflict:
+        return false
+
+    # Check every objective
+    for target in targets:
+        if get_objective_status(target) != ObjectiveStatus.PASSED_SPEC:
+            return false
+
+    return true
+
 func initialize_gear_system() -> void:
 	has_gear_conflict = false
 	reset_all()
