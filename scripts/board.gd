@@ -178,6 +178,15 @@ func clear_level() -> void:
 	is_level_completed = false
 	was_level_completed = false
 
+func get_objective_parts() -> Array[Part]:
+    var targets: Array[Part] = []
+
+    for part in get_unique_parts():
+        if part.objective_data != null:
+            targets.append(part)
+
+    return targets
+
 func load_level(level_data: LevelData) -> void:
 	# Clear previous level
 	clear_level()
