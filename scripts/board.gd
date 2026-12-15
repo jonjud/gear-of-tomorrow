@@ -314,6 +314,15 @@ func check_gears_conflict() -> void:
 				i.is_conflicting = true
 				j.is_conflicting = true
 
+#helper
+func get_unique_parts() -> Array[Part]:
+    var parts: Array[Part] = []
+
+    for part in gears.values():
+        if not parts.has(part):
+            parts.append(part)
+
+    return parts
 
 func initialize_gear_system() -> void:
 	has_gear_conflict = false
