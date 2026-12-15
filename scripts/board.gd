@@ -14,6 +14,8 @@ var medium : PartData = preload("res://resources/medium_gear.tres")
 var big : PartData = preload("res://resources/big_gear.tres")
 var source : PartData = preload("res://resources/sources/source_1.tres")
 var has_gear_conflict : bool = false
+var is_level_completed: bool = false
+var was_level_completed: bool = false
 
 const DIRECTIONS: Array[Vector2i] = [
 	Vector2i.RIGHT,
@@ -172,6 +174,9 @@ func clear_level() -> void:
 	# Reset board state
 	has_gear_conflict = false
 
+	#clear completion stage 
+	is_level_completed = false
+	was_level_completed = false
 
 func load_level(level_data: LevelData) -> void:
 	# Clear previous level
@@ -369,12 +374,23 @@ func all_passed(targets: Array[Part]) -> bool:
 
     return true
 
+func check_level_completion() -> void:
+    var targets: Array[Part] = get_objective_parts()
+
+    is_level_completed = all_passed(targets)
+
+    if is_level_completed and not was_level_completed:
+        print("just won!")
+
+    was_level_completed = is_level_completed
+
 func initialize_gear_system() -> void:
 	has_gear_conflict = false
 	reset_all()
 	setup_source()
 	propagate_gear_motion()
 	check_gears_conflict()
+	check_level_completion()
 
 func _process(delta: float) -> void:
 	highlight_grid()
