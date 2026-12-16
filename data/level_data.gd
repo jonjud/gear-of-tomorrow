@@ -7,3 +7,6 @@ class_name LevelData
 @export var source_data : Array[SourceData] = []
 @export var objective_data : Array[ObjectiveData] = []
 @export var restricted_cells : Array[Vector2i] =[]
+#for lkimit gear couts
+@export var gear_limits : Array[GearLimitData] = []
+
