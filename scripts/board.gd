@@ -104,7 +104,7 @@ func try_place(c: Vector2i, data: PartData) -> void:
 
 	#check limits
 	if remaining_gear_counts.get(data, 0) <= 0:
-   		return
+		return
 	
 	# Get all occupied cells
 	var occupied_cells := get_occupied_cells(c, data.size)
@@ -203,8 +203,7 @@ func load_level(level_data: LevelData) -> void:
 		if gear_limit.gear_part == null:
 			push_error("Level %s: Gear Limit has no PartData." % level_data.level_key)
 			return
-
-	remaining_gear_counts[gear_limit.gear_part] = gear_limit.gear_amount
+		remaining_gear_counts[gear_limit.gear_part] = gear_limit.gear_amount
 		
 	queue_redraw()
 	var index := 0
