@@ -200,11 +200,11 @@ func load_level(level_data: LevelData) -> void:
 	for cell in level_data.restricted_cells:
 		board_restricted_cells.append(cell)
 	for gear_limit in level_data.gear_limits:
-    	if gear_limit.gear_part == null:
-       		push_error("Level %s: Gear Limit has no PartData." % level_data.level_key)
-        	return
+		if gear_limit.gear_part == null:
+			push_error("Level %s: Gear Limit has no PartData." % level_data.level_key)
+			return
 
-    remaining_gear_counts[gear_limit.gear_part] = gear_limit.gear_amount
+	remaining_gear_counts[gear_limit.gear_part] = gear_limit.gear_amount
 		
 	queue_redraw()
 	var index := 0
@@ -372,6 +372,9 @@ func check_gears_conflict() -> void:
 				j.is_conflicting = true
 
 #helper
+func get_selected_gear_count() -> int:
+	return remaining_gear_counts.get(selected_data, 0)
+
 func get_unique_parts() -> Array[Part]:
 	var parts: Array[Part] = []
 

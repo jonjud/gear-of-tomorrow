@@ -9,4 +9,3 @@ class_name LevelData
 @export var restricted_cells : Array[Vector2i] =[]
 #for lkimit gear couts
 @export var gear_limits : Array[GearLimitData] = []
-
