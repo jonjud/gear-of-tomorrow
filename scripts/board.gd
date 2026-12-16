@@ -16,6 +16,7 @@ var source : PartData = preload("res://resources/sources/source_1.tres")
 var has_gear_conflict : bool = false
 var is_level_completed: bool = false
 var was_level_completed: bool = false
+var board_restricted_cells : Array[Vector2i] = []
 
 const DIRECTIONS: Array[Vector2i] = [
 	Vector2i.RIGHT,
@@ -25,10 +26,10 @@ const DIRECTIONS: Array[Vector2i] = [
 ]
 
 enum ObjectiveStatus {
-    PASSED_SPEC,
-    WRONG_DIRECTION,
-    WRONG_VELOCITY,
-    NOT_CONNECTED
+	PASSED_SPEC,
+	WRONG_DIRECTION,
+	WRONG_VELOCITY,
+	NOT_CONNECTED
 }
 
 func _ready() -> void:
@@ -49,6 +50,8 @@ func _draw() -> void:
 		draw_line(Vector2(0,r*cell),Vector2(columns * cell,r*cell),Color.CRIMSON)
 	if hover_cell != Vector2i(-1,-1):
 		draw_rect(Rect2(hover_cell * cell, Vector2(cell,cell)),Color(0.18, 0.8, 0.4, 0.3))
+	for board_cell in board_restricted_cells:
+		draw_rect(Rect2(board_cell * cell, Vector2(cell,cell)),Color.RED)
 
 #get vector2i and convert them to world pos
 func cell_to_pos(c : Vector2i) -> Vector2:
@@ -104,8 +107,10 @@ func try_place(c: Vector2i, data: PartData) -> void:
 	for check_cell in occupied_cells:
 		if gears.has(check_cell): #there's an occupied cell in gears dict
 			return
+		if board_restricted_cells.has(check_cell):
+			return
 	
-	var p : Part = create_part(c,data)
+	create_part(c,data)
 	#start gearing
 	initialize_gear_system()
 
@@ -125,26 +130,19 @@ func create_objective(obj_data : ObjectiveData) -> Part:
 	return p
 
 func get_objective_status(target: Part) -> ObjectiveStatus:
-    var objective: ObjectiveData = target.objective_data
-
-    # Check Source connection
-    if not target.is_source_connecting:
-        return ObjectiveStatus.NOT_CONNECTED
-
-    # Check rotation direction
-    if target.is_cw != objective.obj_req_is_cw:
-        return ObjectiveStatus.WRONG_DIRECTION
-
-    # Check rotation velocity
-    var velocity_difference: float = abs(
-        target.rotating_velocity - objective.obj_req_velocity
-    )
-
-    if velocity_difference > objective.obj_tolerance:
-        return ObjectiveStatus.WRONG_VELOCITY
-
-    # All specifications passed
-    return ObjectiveStatus.PASSED_SPEC
+	var objective: ObjectiveData = target.objective_data
+	# Check Source connection
+	if not target.is_source_connecting:
+		return ObjectiveStatus.NOT_CONNECTED
+	# Check rotation direction
+	if target.is_cw != objective.obj_req_is_cw:
+		return ObjectiveStatus.WRONG_DIRECTION
+	# Check rotation velocity
+	var velocity_difference: float = abs(target.rotating_velocity - objective.obj_req_velocity)
+	if velocity_difference > objective.obj_tolerance:
+		return ObjectiveStatus.WRONG_VELOCITY
+	# All specifications passed
+	return ObjectiveStatus.PASSED_SPEC
 
 #Seperate the create function fom try place
 func create_part(c : Vector2i , data : PartData) -> Part:
@@ -163,29 +161,27 @@ func clear_level() -> void:
 	for gear in gears.values():
 		if not parts.has(gear):
 			parts.append(gear)
-
 	# Remove all Part nodes
 	for part in parts:
 		part.queue_free()
-
 	# Clear grid data
 	gears.clear()
-
 	# Reset board state
 	has_gear_conflict = false
-
 	#clear completion stage 
 	is_level_completed = false
 	was_level_completed = false
+	#clear broad restricted cell
+	board_restricted_cells.clear()
 
 func get_objective_parts() -> Array[Part]:
-    var targets: Array[Part] = []
+	var targets: Array[Part] = []
 
-    for part in get_unique_parts():
-        if part.objective_data != null:
-            targets.append(part)
+	for part in get_unique_parts():
+		if part.objective_data != null:
+			targets.append(part)
 
-    return targets
+	return targets
 
 func load_level(level_data: LevelData) -> void:
 	# Clear previous level
@@ -193,6 +189,10 @@ func load_level(level_data: LevelData) -> void:
 	# Set grid size
 	columns = level_data.grid_size.x
 	rows = level_data.grid_size.y
+	for cell in level_data.restricted_cells:
+		board_restricted_cells.append(cell)
+		
+		
 	queue_redraw()
 	var index := 0
 	for source_data in level_data.source_data:
@@ -359,39 +359,39 @@ func check_gears_conflict() -> void:
 
 #helper
 func get_unique_parts() -> Array[Part]:
-    var parts: Array[Part] = []
+	var parts: Array[Part] = []
 
-    for part in gears.values():
-        if not parts.has(part):
-            parts.append(part)
+	for part in gears.values():
+		if not parts.has(part):
+			parts.append(part)
 
-    return parts
+	return parts
 
 func all_passed(targets: Array[Part]) -> bool:
-    # A level must have at least one objective
-    if targets.is_empty():
-        return false
+	# A level must have at least one objective
+	if targets.is_empty():
+		return false
 
-    # Check gear conflict state
-    if has_gear_conflict:
-        return false
+	# Check gear conflict state
+	if has_gear_conflict:
+		return false
 
-    # Check every objective
-    for target in targets:
-        if get_objective_status(target) != ObjectiveStatus.PASSED_SPEC:
-            return false
+	# Check every objective
+	for target in targets:
+		if get_objective_status(target) != ObjectiveStatus.PASSED_SPEC:
+			return false
 
-    return true
+	return true
 
 func check_level_completion() -> void:
-    var targets: Array[Part] = get_objective_parts()
+	var targets: Array[Part] = get_objective_parts()
 
-    is_level_completed = all_passed(targets)
+	is_level_completed = all_passed(targets)
 
-    if is_level_completed and not was_level_completed:
-        print("just won!")
+	if is_level_completed and not was_level_completed:
+		print("just won!")
 
-    was_level_completed = is_level_completed
+	was_level_completed = is_level_completed
 
 func initialize_gear_system() -> void:
 	has_gear_conflict = false
