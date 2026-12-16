@@ -17,6 +17,8 @@ var has_gear_conflict : bool = false
 var is_level_completed: bool = false
 var was_level_completed: bool = false
 var board_restricted_cells : Array[Vector2i] = []
+#for limiting the gear
+var remaining_gear_counts : Dictionary[PartData, int] = {}
 
 const DIRECTIONS: Array[Vector2i] = [
 	Vector2i.RIGHT,
@@ -99,6 +101,10 @@ func try_place(c: Vector2i, data: PartData) -> void:
 	# Check board boundaries
 	if not board_rect.encloses(to_place):
 		return
+
+	#check limits
+	if remaining_gear_counts.get(data, 0) <= 0:
+   		return
 	
 	# Get all occupied cells
 	var occupied_cells := get_occupied_cells(c, data.size)
@@ -111,6 +117,7 @@ func try_place(c: Vector2i, data: PartData) -> void:
 			return
 	
 	create_part(c,data)
+	remaining_gear_counts[data] -= 1
 	#start gearing
 	initialize_gear_system()
 
@@ -173,6 +180,7 @@ func clear_level() -> void:
 	was_level_completed = false
 	#clear broad restricted cell
 	board_restricted_cells.clear()
+	remaining_gear_counts.clear()
 
 func get_objective_parts() -> Array[Part]:
 	var targets: Array[Part] = []
@@ -191,7 +199,12 @@ func load_level(level_data: LevelData) -> void:
 	rows = level_data.grid_size.y
 	for cell in level_data.restricted_cells:
 		board_restricted_cells.append(cell)
-		
+	for gear_limit in level_data.gear_limits:
+    	if gear_limit.gear_part == null:
+       		push_error("Level %s: Gear Limit has no PartData." % level_data.level_key)
+        	return
+
+    remaining_gear_counts[gear_limit.gear_part] = gear_limit.gear_amount
 		
 	queue_redraw()
 	var index := 0
@@ -276,6 +289,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			for i in occupied:
 				gears.erase(i)
+			remaining_gear_counts[gear_there.data] = remaining_gear_counts.get(gear_there.data, 0) + 1
 			gear_there.queue_free()
 			initialize_gear_system()
 			
