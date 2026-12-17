@@ -15,6 +15,8 @@ var big : PartData = preload("res://resources/big_gear.tres")
 var compound : PartData = preload("res://resources/compound_gear.tres")
 var compound15 : PartData = preload("res://resources/compound_15_gear.tres")
 var compound3 : PartData = preload("res://resources/compound_3_gear.tres")
+var inspected : Part = null # ชิ้นที่กำลังดูคำอธิบาย
+var jam_pair : Array = [] # สองชิ้นที่ขัดกันเอง
 var remove_mode : bool = false # สำหรับแท็บเล็ตที่ไม่มีคลิกขวา
 var selected_rot : int = 0 # 0-3 กด R เพื่อหมุน
 var has_gear_conflict : bool = false
@@ -39,6 +41,10 @@ enum ObjectiveStatus {
 }
 
 func _ready() -> void:
+	var overlay := preload("res://scripts/overlay.gd").new()
+	overlay.board = self
+	overlay.z_index = 10
+	add_child(overlay)
 	selected_data = small
 	load_level(preload("res://resources/level/level_3.tres"))  
 
@@ -131,9 +137,12 @@ func get_occupied_cells(origin_cell: Vector2i, footprint: Vector2i) -> Array[Vec
 
 
 func try_place(c: Vector2i, data: PartData) -> void:
+	if gears.has(c): # แตะเฟืองที่มีอยู่ = ดูคำอธิบาย
+		inspected = gears[c]
+		return
 	if not can_place(c, data):
 		return
-	create_part(c, data, selected_rot)
+	inspected = create_part(c, data, selected_rot)
 	remaining_gear_counts[data] -= 1
 	initialize_gear_system()
 
@@ -177,6 +186,8 @@ func create_part(c : Vector2i, data : PartData, rot : int = 0) -> Part:
 	return part
 
 func clear_level() -> void:
+	inspected = null
+	jam_pair = []
 	# Collect unique Part instances
 	var parts: Array[Part] = []
 	for gear in gears.values():
@@ -290,6 +301,8 @@ func try_remove(c : Vector2i) -> void:
 	for occupied in get_occupied_cells(part.origin_cell, part.data.get_footprint(part.rot)):
 		gears.erase(occupied)
 	remaining_gear_counts[part.data] = remaining_gear_counts.get(part.data, 0) + 1
+	if inspected == part:
+		inspected = null
 	part.queue_free()
 	initialize_gear_system()
 
@@ -324,6 +337,9 @@ func propagate_gear_motion() -> void:
 				continue
 			visited.append(neighbor)
 			operating(current, neighbor, contact["my_cell"], contact["other_cell"])
+			neighbor.driver = current
+			neighbor.driver_teeth = current.teeth_at(contact["my_cell"])
+			neighbor.in_teeth = neighbor.teeth_at(contact["other_cell"])
 			queue.append(neighbor)
 
 func is_gear_conflict(a : Part, b : Part, a_cell : Vector2i, b_cell : Vector2i) -> bool:
@@ -342,6 +358,8 @@ func check_gears_conflict() -> void:
 			var other: Part = contact["gear"]
 			if is_gear_conflict(part, other, contact["my_cell"], contact["other_cell"]):
 				has_gear_conflict = true
+				if jam_pair.is_empty():
+					jam_pair = [part, other]
 				part.is_conflicting = true
 				other.is_conflicting = true
 
@@ -385,6 +403,7 @@ func check_level_completion() -> void:
 	was_level_completed = is_level_completed
 
 func initialize_gear_system() -> void:
+	jam_pair = []
 	has_gear_conflict = false
 	reset_all()
 	setup_source()

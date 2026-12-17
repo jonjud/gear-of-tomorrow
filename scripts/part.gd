@@ -20,6 +20,9 @@ var is_locked : bool = false
 #Objectivius
 var objective_data: ObjectiveData
 var badge : String = "" # เลขเป้าหมาย
+var driver : Part = null # เฟืองที่ส่งแรงมาให้ (ใช้อธิบายผล)
+var driver_teeth : int = 0 # ฟันฝั่งที่ขับ
+var in_teeth : int = 0 # ฟันฝั่งที่รับแรง
 
 
 #runtime values
@@ -33,6 +36,7 @@ func reset() -> void:
 	is_source_connecting = false
 	rotating_velocity = 0.0
 	is_conflicting = false
+	driver = null
 
 
 #origin cell represent thee top-left cell , cause odd can easily find middle but even can't 
@@ -88,6 +92,10 @@ func _draw() -> void:
 	else:
 		var radius := data.size * cell_size / 2.0
 		_draw_gear(Vector2.ONE * radius, radius, data.teeth, color)
+		# จำนวนฟันตรงกลาง (ไม่หมุนตามเฟือง)
+		draw_circle(Vector2.ONE * radius, 12.0, Color("fbf5e6"))
+		draw_string(ThemeDB.fallback_font, Vector2.ONE * radius + Vector2(-12, 5), str(data.teeth),
+			HORIZONTAL_ALIGNMENT_CENTER, 24, 14, INK)
 	if badge != "":
 		draw_circle(Vector2(12, 12), 12.0, INK)
 		draw_string(ThemeDB.fallback_font, Vector2(0, 18), badge,

@@ -1,48 +1,14 @@
-[gd_resource type="Resource" script_class="LevelData" format=3]
+[gd_resource type="Resource" script_class="LevelData" format=3 uid="uid://nan75j8q78tt"]
 
-[ext_resource type="Script" path="res://data/level_data.gd" id="1"]
-[ext_resource type="Script" path="res://data/source_data.gd" id="2"]
-[ext_resource type="Script" path="res://data/objective_data.gd" id="3"]
-[ext_resource type="Script" path="res://data/gear_limit_data.gd" id="4"]
-[ext_resource type="Resource" path="res://resources/medium_gear.tres" id="M"]
-[ext_resource type="Resource" path="res://resources/small_gear.tres" id="S"]
-[ext_resource type="Resource" path="res://resources/compound_3_gear.tres" id="Y"]
-[ext_resource type="Resource" path="res://resources/compound_15_gear.tres" id="X"]
+[ext_resource type="Script" uid="uid://chiu2sdnimpao" path="res://data/level_data.gd" id="1"]
+[ext_resource type="Script" uid="uid://2b7lfnt6hffh" path="res://data/source_data.gd" id="2"]
+[ext_resource type="Script" uid="uid://iqivh4nnpnf0" path="res://data/objective_data.gd" id="3"]
+[ext_resource type="Script" uid="uid://b7q1jxdkaqgjk" path="res://data/gear_limit_data.gd" id="4"]
 [ext_resource type="Resource" path="res://resources/compound_gear.tres" id="C"]
-
-[sub_resource type="Resource" id="src"]
-script = ExtResource("2")
-s_part = ExtResource("S")
-s_placed_cell = Vector2i(0, 3)
-s_is_cw = true
-
-[sub_resource type="Resource" id="o0"]
-script = ExtResource("3")
-obj_part = ExtResource("S")
-obj_placed_cell = Vector2i(7, 1)
-obj_req_is_cw = false
-obj_req_velocity = 54.0
-
-[sub_resource type="Resource" id="o1"]
-script = ExtResource("3")
-obj_part = ExtResource("S")
-obj_placed_cell = Vector2i(11, 3)
-obj_req_is_cw = true
-obj_req_velocity = 27.0
-
-[sub_resource type="Resource" id="o2"]
-script = ExtResource("3")
-obj_part = ExtResource("S")
-obj_placed_cell = Vector2i(9, 7)
-obj_req_is_cw = true
-obj_req_velocity = 8.0
-
-[sub_resource type="Resource" id="o3"]
-script = ExtResource("3")
-obj_part = ExtResource("S")
-obj_placed_cell = Vector2i(3, 0)
-obj_req_is_cw = true
-obj_req_velocity = 72.0
+[ext_resource type="Resource" uid="uid://fcra7tpck4d4" path="res://resources/medium_gear.tres" id="M"]
+[ext_resource type="Resource" uid="uid://c6fqi1xlm3jmw" path="res://resources/small_gear.tres" id="S"]
+[ext_resource type="Resource" path="res://resources/compound_15_gear.tres" id="X"]
+[ext_resource type="Resource" path="res://resources/compound_3_gear.tres" id="Y"]
 
 [sub_resource type="Resource" id="lM"]
 script = ExtResource("4")
@@ -68,6 +34,39 @@ gear_amount = 2
 script = ExtResource("4")
 gear_part = ExtResource("C")
 gear_amount = 2
+
+[sub_resource type="Resource" id="o0"]
+script = ExtResource("3")
+obj_part = ExtResource("S")
+obj_placed_cell = Vector2i(7, 1)
+obj_req_velocity = 54.0
+
+[sub_resource type="Resource" id="o1"]
+script = ExtResource("3")
+obj_part = ExtResource("S")
+obj_placed_cell = Vector2i(11, 3)
+obj_req_is_cw = true
+obj_req_velocity = 27.0
+
+[sub_resource type="Resource" id="o2"]
+script = ExtResource("3")
+obj_part = ExtResource("S")
+obj_placed_cell = Vector2i(9, 7)
+obj_req_is_cw = true
+obj_req_velocity = 8.0
+
+[sub_resource type="Resource" id="o3"]
+script = ExtResource("3")
+obj_part = ExtResource("S")
+obj_placed_cell = Vector2i(3, 0)
+obj_req_is_cw = true
+obj_req_velocity = 72.0
+
+[sub_resource type="Resource" id="src"]
+script = ExtResource("2")
+s_part = ExtResource("S")
+s_placed_cell = Vector2i(0, 3)
+s_is_cw = true
 
 [resource]
 script = ExtResource("1")

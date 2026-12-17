@@ -40,7 +40,8 @@ func setup(p_board) -> void:
 		var button := _button(tray, Rect2(0, 0, 128, 80), "")
 		button.pressed.connect(func():
 			board.selected_data = data
-			board.remove_mode = false)
+			board.remove_mode = false
+			board.inspected = null)
 		tray_buttons[data] = button
 	remove_button = _button(tray, Rect2(0, 0, 128, 80), tr("Remove"))
 	remove_button.pressed.connect(func(): board.remove_mode = not board.remove_mode)
@@ -97,6 +98,7 @@ func _draw() -> void:
 	_draw_status()
 	_draw_goals()
 	_draw_holding()
+	_draw_why()
 
 func _draw_status() -> void:
 	var message : String = tr("Drive every numbered target to its goal")
@@ -174,6 +176,41 @@ func _draw_holding() -> void:
 		_text(Vector2(x, 468), "%d %s" % [data.teeth, tr("teeth")], 18)
 		_text(Vector2(x, 496), "%d x %d %s" % [data.size, data.size, tr("cells")], 18)
 
+# การ์ด "ทำไม": อธิบายความเร็วและทิศของชิ้นที่แตะ
+func _draw_why() -> void:
+	var rect := Rect2(856, 608, 400, 106)
+	_card(rect, Color("2f6fd0"), 2)
+	var lines : Array = why_lines()
+	var y := rect.position.y + 22
+	for i in lines.size():
+		_text(Vector2(rect.position.x + 12, y), lines[i], 17 if i == 0 else 15, RED if board.has_gear_conflict else INK)
+		y += 24
+
+func why_lines() -> Array:
+	if board.has_gear_conflict and board.jam_pair.size() == 2:
+		var a = board.jam_pair[0]
+		var b = board.jam_pair[1]
+		var reason : String = tr("both want to turn the same way") if a.is_cw == b.is_cw else tr("their speeds do not match")
+		return [tr("WHY IT JAMS (red boxes)"), tr("These two gears touch, but"), reason + ".", tr("Break that loop to free the machine.")]
+	var part = board.inspected
+	if not is_instance_valid(part):
+		return [tr("WHY?"), tr("Tap any gear to see how it gets"), tr("its speed and direction.")]
+	if part.is_source:
+		return [tr("SOURCE"), "%s %s RPM" % [_dir_name(part.is_cw), _num(part.rotating_velocity)], tr("The engine. Everything starts here.")]
+	if not part.is_source_connecting or not is_instance_valid(part.driver):
+		return [tr("STOPPED"), tr("It touches no powered gear."), tr("Gears connect side by side, not diagonally.")]
+	var d = part.driver
+	var lines : Array = [
+		"%s %s RPM" % [_dir_name(part.is_cw), _num(part.rotating_velocity)],
+		"%s: %s %s RPM" % [tr("Pushed by"), _dir_name(d.is_cw), _num(d.rotating_velocity)],
+		"%s: %s x %d / %d = %s RPM" % [tr("Speed"), _num(d.rotating_velocity), part.driver_teeth, part.in_teeth, _num(part.rotating_velocity)],
+	]
+	if part.data.is_compound:
+		lines.append(tr("Double: both ends spin together."))
+	else:
+		lines.append(tr("Touching gears turn opposite ways."))
+	return lines
+
 # ใช้ทั้งในการ์ด "ถืออยู่" และเงาบนกระดาน
 static func draw_piece(canvas : CanvasItem, data : PartData, rot : int, origin : Vector2, size_px : float, alpha : float) -> void:
 	var footprint := data.get_footprint(rot)
@@ -195,7 +232,7 @@ static func draw_piece(canvas : CanvasItem, data : PartData, rot : int, origin :
 			canvas.draw_texture_rect(texture, Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, Color(1, 1, 1, alpha))
 		else:
 			canvas.draw_circle(center, radius * 0.85, Color(BRASS, alpha))
-		if data.is_compound:
+		if true: # ทุกชิ้นมีเลขฟันตรงกลาง
 			canvas.draw_circle(center, 12.0, Color(PAPER, alpha))
 			canvas.draw_string(ThemeDB.fallback_font, center + Vector2(-12, 5), str(disc[2]),
 				HORIZONTAL_ALIGNMENT_CENTER, 24, 14, Color(INK, alpha))
