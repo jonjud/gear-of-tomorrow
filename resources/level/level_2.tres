@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="LevelData" format=3 uid="uid://bckdkbnywxiyw"]
+
+[ext_resource type="Script" uid="uid://b7q1jxdkaqgjk" path="res://data/gear_limit_data.gd" id="1_wvj2j"]
+[ext_resource type="Resource" uid="uid://c6fqi1xlm3jmw" path="res://resources/small_gear.tres" id="2_cw3tt"]
+[ext_resource type="Resource" uid="uid://fcra7tpck4d4" path="res://resources/medium_gear.tres" id="3_cw3tt"]
+[ext_resource type="Script" uid="uid://iqivh4nnpnf0" path="res://data/objective_data.gd" id="3_pflkk"]
+[ext_resource type="Script" uid="uid://chiu2sdnimpao" path="res://data/level_data.gd" id="4_32bhe"]
+[ext_resource type="Script" uid="uid://2b7lfnt6hffh" path="res://data/source_data.gd" id="5_pa2tn"]
+[ext_resource type="Resource" uid="uid://daqn3l6q8xk5" path="res://resources/sources/s/s_1.tres" id="6_sv5pd"]
+
+[sub_resource type="Resource" id="Resource_0wfyh"]
+script = ExtResource("1_wvj2j")
+gear_part = ExtResource("2_cw3tt")
+gear_amount = 3
+metadata/_custom_type_script = "uid://b7q1jxdkaqgjk"
+
+[sub_resource type="Resource" id="Resource_4ik7l"]
+script = ExtResource("1_wvj2j")
+gear_part = ExtResource("3_cw3tt")
+gear_amount = 1
+metadata/_custom_type_script = "uid://b7q1jxdkaqgjk"
+
+[sub_resource type="Resource" id="Resource_er0cn"]
+script = ExtResource("3_pflkk")
+obj_part = ExtResource("2_cw3tt")
+obj_placed_cell = Vector2i(6, 2)
+obj_req_velocity = 12.0
+metadata/_custom_type_script = "uid://iqivh4nnpnf0"
+
+[resource]
+script = ExtResource("4_32bhe")
+level_key = &"lvl2"
+level_description_key = &"gear of tomorrow desc lvl2"
+source_data = Array[ExtResource("5_pa2tn")]([ExtResource("6_sv5pd")])
+objective_data = Array[ExtResource("3_pflkk")]([SubResource("Resource_er0cn")])
+gear_limits = Array[ExtResource("1_wvj2j")]([SubResource("Resource_0wfyh"), SubResource("Resource_4ik7l")])
+metadata/_custom_type_script = "uid://chiu2sdnimpao"

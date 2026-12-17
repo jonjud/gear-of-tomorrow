@@ -57,3 +57,5 @@ func _draw() -> void:
 		Rect2(Vector2.ZERO, Vector2(size_px, size_px)),
 		Color.SIENNA
 		)
+	if objective_data != null:  # เป้าหมาย = สีเขียว
+		draw_rect(Rect2(Vector2.ZERO, Vector2(size_px, size_px)), Color.SEA_GREEN)

@@ -36,11 +36,7 @@ enum ObjectiveStatus {
 
 func _ready() -> void:
 	selected_data = small
-	var test_source: SourceData = preload("res://resources/sources/s/s_1.tres")
-	#var test_source_2: SourceData = preload("res://resources/sources/s/s_2.tres")
-	create_source(test_source)
-	#create_source(test_source_2)
-	initialize_gear_system()
+	load_level(preload("res://resources/level/level_3.tres"))  # โหลดด่านจากไฟล์
 
 #draw for custom draw grid
 func _draw() -> void:
@@ -54,7 +50,7 @@ func _draw() -> void:
 		draw_rect(Rect2(hover_cell * cell, Vector2(cell,cell)),Color(0.18, 0.8, 0.4, 0.3))
 	for board_cell in board_restricted_cells:
 		draw_rect(Rect2(board_cell * cell, Vector2(cell,cell)),Color.RED)
-
+		
 #get vector2i and convert them to world pos
 func cell_to_pos(c : Vector2i) -> Vector2:
 	return Vector2(c.x * cell + cell/2.0 , c.y * cell+ cell/2.0)
