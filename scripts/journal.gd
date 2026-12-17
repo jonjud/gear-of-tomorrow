@@ -9,7 +9,7 @@ var title := Label.new()
 var body := Label.new()
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP # Preventing touching da board
 	var paper := StyleBoxFlat.new()
 	paper.bg_color = Color("f3ead3")
@@ -22,6 +22,9 @@ func _ready() -> void:
 	_button(">", 380, func(): show_page(page + 1))
 	_button("Close", 900, hide)
 	hide()
+	var font := preload("res://assets/fonts/Trirong-Regular.ttf")
+	title.add_theme_font_override("font", font)
+	body.add_theme_font_override("font", font)
 
 func _label(label : Label, rect : Rect2, font_size : int) -> void:
 	label.position = rect.position

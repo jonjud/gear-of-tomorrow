@@ -68,5 +68,5 @@ func _on_level_completed() ->void:
 			area += footprint.x * footprint.y
 	Score.save_best(key, pieces, area)
 	var best := Score.load_best(key)
-	hud.run_text = "This round %d p. / %d slots" % [pieces, area]
-	hud.best_text = "Best %d p. / %d slots" % [best.x, best.y]
+	hud.run_text = tr("This round %d p. / %d slots") % [pieces, area]
+	hud.best_text = tr("Best %d p. / %d slots") % [best.x, best.y]
