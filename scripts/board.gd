@@ -40,6 +40,8 @@ enum ObjectiveStatus {
 	NOT_CONNECTED
 }
 
+signal level_completed
+
 func _ready() -> void:
 	var overlay := preload("res://scripts/overlay.gd").new()
 	overlay.board = self
@@ -394,13 +396,23 @@ func all_passed(targets: Array[Part]) -> bool:
 
 func check_level_completion() -> void:
 	var targets: Array[Part] = get_objective_parts()
-
 	is_level_completed = all_passed(targets)
-
 	if is_level_completed and not was_level_completed:
 		print("just won!")
-
 	was_level_completed = is_level_completed
+	level_completed.emit()
+
+func count_score() -> void:
+	var piece_score : int = 0
+	var area_score : int = 0
+	for i in get_unique_parts():
+		if i.is_locked == false:
+			piece_score += 1
+			var fp : Vector2i = i.data.get_footprint(i.rot)
+			area_score += fp.x * fp.y
+			
+	
+
 
 func initialize_gear_system() -> void:
 	jam_pair = []
@@ -413,6 +425,7 @@ func initialize_gear_system() -> void:
 	check_level_completion()
 	for part in get_unique_parts():
 		part.queue_redraw()
+
 
 func _process(_delta: float) -> void:
 	highlight_grid()

@@ -60,7 +60,6 @@ func setup(p_board) -> void:
 	rotate_button.pressed.connect(func(): board.selected_rot = (board.selected_rot + 1) % 4)
 	_set_icon(rotate_button, "icon_rotate")
 
-# การ์ดในถาด: รูปเฟือง + ชื่อสั้น + ป้ายจำนวนคงเหลือ
 func _draw_tray_card(button : Button, data : PartData) -> void:
 	var footprint := data.get_footprint(0)
 	var size_px := 46.0 / footprint.y if not data.is_compound else 36.0
