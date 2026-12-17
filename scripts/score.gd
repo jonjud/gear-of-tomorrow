@@ -1,5 +1,5 @@
 class_name Score
-const PATH := "user://scores.cfg"
+const PATH := "user://scores_v2.cfg"
 
 static func save_best(key: String, pieces: int, area: int) -> void:
 	var cfg := ConfigFile.new()

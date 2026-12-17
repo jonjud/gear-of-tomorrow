@@ -39,6 +39,12 @@ func load_current() -> void:
 	board.selected_data = levels[level_index].gear_limits[0].gear_part # ถือชิ้นแรกของด่าน
 	hud.level_text = "%s %d / %d" % [tr("LEVEL"), level_index + 1, levels.size()]
 	hud.has_next = level_index < levels.size() - 1
+	hud.run_text = "" # ด่านใหม่ยังไม่มีคะแนนรอบนี้
+	var best := Score.load_best(String(levels[level_index].level_key))
+	if best == Vector2i.ZERO: # ยังไม่เคยผ่านด่านนี้
+		hud.best_text = ""
+	else:
+		hud.best_text = "Best %d p. / %d slots" % [best.x, best.y]
 
 func _on_level_completed() ->void:
 	var key := String(levels[level_index].level_key)

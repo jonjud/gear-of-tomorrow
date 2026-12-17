@@ -398,9 +398,9 @@ func check_level_completion() -> void:
 	var targets: Array[Part] = get_objective_parts()
 	is_level_completed = all_passed(targets)
 	if is_level_completed and not was_level_completed:
-		print("just won!")
+		level_completed.emit()
 	was_level_completed = is_level_completed
-	level_completed.emit()
+	
 
 func count_score() -> void:
 	var piece_score : int = 0
