@@ -13,6 +13,8 @@ var small : PartData = preload("res://resources/small_gear.tres")
 var medium : PartData = preload("res://resources/medium_gear.tres")
 var big : PartData = preload("res://resources/big_gear.tres")
 var compound : PartData = preload("res://resources/compound_gear.tres")
+var compound15 : PartData = preload("res://resources/compound_15_gear.tres")
+var compound3 : PartData = preload("res://resources/compound_3_gear.tres")
 var remove_mode : bool = false # สำหรับแท็บเล็ตที่ไม่มีคลิกขวา
 var selected_rot : int = 0 # 0-3 กด R เพื่อหมุน
 var has_gear_conflict : bool = false
@@ -38,21 +40,37 @@ enum ObjectiveStatus {
 
 func _ready() -> void:
 	selected_data = small
-	load_level(preload("res://resources/level/level_3.tres"))  # โหลดด่านจากไฟล์
+	load_level(preload("res://resources/level/level_3.tres"))  
 
-#draw for custom draw grid
 func _draw() -> void:
+	var paper := Art.get_texture("background")
+	if paper:
+		draw_texture_rect(paper, Rect2(0, 0, columns * cell, rows * cell), false)
 	#draw a vertical line
 	for c in range(columns + 1):
-		draw_line(Vector2(c * cell,0),Vector2(c*cell,cell * rows),Color.AQUA)
+		draw_line(Vector2(c * cell,0),Vector2(c*cell,cell * rows),Color("1f3a5f", 0.25))
 	#Draw a Horizontal Line 
 	for r in range(rows + 1):
-		draw_line(Vector2(0,r*cell),Vector2(columns * cell,r*cell),Color.CRIMSON)
+		draw_line(Vector2(0,r*cell),Vector2(columns * cell,r*cell),Color("1f3a5f", 0.25))
 	if hover_cell != Vector2i(-1,-1):
-		draw_rect(Rect2(hover_cell * cell, Vector2(cell,cell)),Color(0.18, 0.8, 0.4, 0.3))
+		draw_rect(Rect2(hover_cell * cell, Vector2(cell,cell)),Color("c9a24b", 0.35))
 	for board_cell in board_restricted_cells:
-		draw_rect(Rect2(board_cell * cell, Vector2(cell,cell)),Color.RED)
-		
+		_draw_restricted(Vector2(board_cell * cell))
+	var frame := Rect2(0, 0, columns * cell, rows * cell)
+	draw_rect(frame, Color("1f3a5f"), false, 2.0)
+	draw_rect(frame.grow(8), Color("1f3a5f"), false, 1.0)
+
+
+func _draw_restricted(p : Vector2) -> void:
+	var art := Art.get_texture("restricted")
+	if art:
+		draw_texture_rect(art, Rect2(p, Vector2(cell, cell)), false)
+		return
+	var ink := Color("1f3a5f")
+	draw_rect(Rect2(p, Vector2(cell, cell)), Color(ink, 0.15))
+	for d in range(16, cell * 2, 16):
+		draw_line(p + Vector2(min(d, cell), max(d - cell, 0)), p + Vector2(max(d - cell, 0), min(d, cell)), ink, 1.5)
+
 #get vector2i and convert them to world pos
 func cell_to_pos(c : Vector2i) -> Vector2:
 	return Vector2(c.x * cell + cell/2.0 , c.y * cell+ cell/2.0)
@@ -199,7 +217,6 @@ func load_level(level_data: LevelData) -> void:
 	initialize_gear_system()
 
 
-# ทุกจุดที่ p แตะกับเฟืองอื่น (ชิ้นเดียวกันแตะได้หลายจุด และแต่ละจุดฟันอาจไม่เท่ากัน)
 func get_contacts(p : Part) -> Array[Dictionary]:
 	var contacts : Array[Dictionary] = []
 	for my_cell in get_occupied_cells(p.origin_cell, p.data.get_footprint(p.rot)):
@@ -210,7 +227,7 @@ func get_contacts(p : Part) -> Array[Dictionary]:
 	return contacts
 
 func operating(driver : Part, driven : Part, driver_cell : Vector2i, driven_cell : Vector2i) -> void:
-	# N1 * T1 = N2 * T2 โดย T คือฟันของฝั่งที่แตะกันจริง
+	# N1 * T1 = N2 * T2 โดย T คือฟันของฝั่งที่แตะกัน
 	driven.is_cw = not driver.is_cw
 	driven.rotating_velocity = driver.rotating_velocity * driver.teeth_at(driver_cell) / driven.teeth_at(driven_cell)
 	driven.is_source_connecting = driver.is_source_connecting

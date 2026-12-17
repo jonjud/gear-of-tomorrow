@@ -1,32 +1,38 @@
-[gd_resource type="Resource" script_class="LevelData" format=3 uid="uid://c2sna35strhdu"]
+[gd_resource type="Resource" script_class="LevelData" format=3 uid="uid://c00t36vg5mger"]
 
 [ext_resource type="Script" uid="uid://chiu2sdnimpao" path="res://data/level_data.gd" id="1"]
 [ext_resource type="Script" uid="uid://2b7lfnt6hffh" path="res://data/source_data.gd" id="2"]
 [ext_resource type="Script" uid="uid://iqivh4nnpnf0" path="res://data/objective_data.gd" id="3"]
 [ext_resource type="Script" uid="uid://b7q1jxdkaqgjk" path="res://data/gear_limit_data.gd" id="4"]
-[ext_resource type="Resource" uid="uid://daqn3l6q8xk5" path="res://resources/sources/s/s_1.tres" id="5"]
-[ext_resource type="Resource" uid="uid://c6fqi1xlm3jmw" path="res://resources/small_gear.tres" id="6"]
-[ext_resource type="Resource" path="res://resources/compound_gear.tres" id="7"]
+[ext_resource type="Resource" path="res://resources/compound_gear.tres" id="C"]
+[ext_resource type="Resource" uid="uid://c6fqi1xlm3jmw" path="res://resources/small_gear.tres" id="S"]
 
-[sub_resource type="Resource" id="lim_c"]
+[sub_resource type="Resource" id="lS"]
 script = ExtResource("4")
-gear_part = ExtResource("7")
+gear_part = ExtResource("S")
+gear_amount = 3
+
+[sub_resource type="Resource" id="lC"]
+script = ExtResource("4")
+gear_part = ExtResource("C")
 gear_amount = 1
 
-[sub_resource type="Resource" id="lim_s"]
-script = ExtResource("4")
-gear_part = ExtResource("6")
-gear_amount = 1
-
-[sub_resource type="Resource" id="obj"]
+[sub_resource type="Resource" id="o0"]
 script = ExtResource("3")
-obj_part = ExtResource("6")
-obj_placed_cell = Vector2i(6, 2)
-obj_req_velocity = 6.0
+obj_part = ExtResource("S")
+obj_placed_cell = Vector2i(5, 4)
+obj_req_is_cw = true
+obj_req_velocity = 24.0
+
+[sub_resource type="Resource" id="src"]
+script = ExtResource("2")
+s_part = ExtResource("S")
+s_placed_cell = Vector2i(2, 2)
+s_is_cw = true
 
 [resource]
 script = ExtResource("1")
 level_key = &"lvl4"
-source_data = Array[ExtResource("2")]([ExtResource("5")])
-objective_data = Array[ExtResource("3")]([SubResource("obj")])
-gear_limits = Array[ExtResource("4")]([SubResource("lim_c"), SubResource("lim_s")])
+source_data = Array[ExtResource("2")]([SubResource("src")])
+objective_data = Array[ExtResource("3")]([SubResource("o0")])
+gear_limits = Array[ExtResource("4")]([SubResource("lS"), SubResource("lC")])

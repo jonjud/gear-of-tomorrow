@@ -1,39 +1,37 @@
-[gd_resource type="Resource" script_class="LevelData" format=3 uid="uid://ck7w2vrfayder"]
+[gd_resource type="Resource" script_class="LevelData" format=3 uid="uid://bghnc7biee0ar"]
 
-[ext_resource type="Script" uid="uid://b7q1jxdkaqgjk" path="res://data/gear_limit_data.gd" id="1_oa7g2"]
-[ext_resource type="Resource" uid="uid://c6fqi1xlm3jmw" path="res://resources/small_gear.tres" id="2_v21jo"]
-[ext_resource type="Resource" uid="uid://fcra7tpck4d4" path="res://resources/medium_gear.tres" id="3_t7j5i"]
-[ext_resource type="Script" uid="uid://iqivh4nnpnf0" path="res://data/objective_data.gd" id="4_43jte"]
-[ext_resource type="Script" uid="uid://chiu2sdnimpao" path="res://data/level_data.gd" id="5_hgvqk"]
-[ext_resource type="Resource" uid="uid://c3k15632t8pmj" path="res://resources/big_gear.tres" id="5_v21jo"]
-[ext_resource type="Script" uid="uid://2b7lfnt6hffh" path="res://data/source_data.gd" id="6_p4n3g"]
-[ext_resource type="Resource" uid="uid://daqn3l6q8xk5" path="res://resources/sources/s/s_1.tres" id="7_fa7fg"]
+[ext_resource type="Script" uid="uid://chiu2sdnimpao" path="res://data/level_data.gd" id="1"]
+[ext_resource type="Script" uid="uid://2b7lfnt6hffh" path="res://data/source_data.gd" id="2"]
+[ext_resource type="Script" uid="uid://iqivh4nnpnf0" path="res://data/objective_data.gd" id="3"]
+[ext_resource type="Script" uid="uid://b7q1jxdkaqgjk" path="res://data/gear_limit_data.gd" id="4"]
+[ext_resource type="Resource" path="res://resources/compound_gear.tres" id="C"]
+[ext_resource type="Resource" uid="uid://c6fqi1xlm3jmw" path="res://resources/small_gear.tres" id="S"]
 
-[sub_resource type="Resource" id="Resource_0wfyh"]
-script = ExtResource("1_oa7g2")
-gear_part = ExtResource("2_v21jo")
+[sub_resource type="Resource" id="lS"]
+script = ExtResource("4")
+gear_part = ExtResource("S")
 gear_amount = 1
-metadata/_custom_type_script = "uid://b7q1jxdkaqgjk"
 
-[sub_resource type="Resource" id="Resource_4ik7l"]
-script = ExtResource("1_oa7g2")
-gear_part = ExtResource("3_t7j5i")
-gear_amount = 2
-metadata/_custom_type_script = "uid://b7q1jxdkaqgjk"
+[sub_resource type="Resource" id="lC"]
+script = ExtResource("4")
+gear_part = ExtResource("C")
+gear_amount = 1
 
-[sub_resource type="Resource" id="Resource_er0cn"]
-script = ExtResource("4_43jte")
-obj_part = ExtResource("5_v21jo")
-obj_placed_cell = Vector2i(8, 1)
-obj_req_is_cw = true
-obj_req_velocity = 4.0
-metadata/_custom_type_script = "uid://iqivh4nnpnf0"
+[sub_resource type="Resource" id="o0"]
+script = ExtResource("3")
+obj_part = ExtResource("S")
+obj_placed_cell = Vector2i(6, 2)
+obj_req_velocity = 6.0
+
+[sub_resource type="Resource" id="src"]
+script = ExtResource("2")
+s_part = ExtResource("S")
+s_placed_cell = Vector2i(2, 2)
+s_is_cw = true
 
 [resource]
-script = ExtResource("5_hgvqk")
+script = ExtResource("1")
 level_key = &"lvl3"
-level_description_key = &"gear of tomorrow desc lvl3"
-source_data = Array[ExtResource("6_p4n3g")]([ExtResource("7_fa7fg")])
-objective_data = Array[ExtResource("4_43jte")]([SubResource("Resource_er0cn")])
-gear_limits = Array[ExtResource("1_oa7g2")]([SubResource("Resource_0wfyh"), SubResource("Resource_4ik7l")])
-metadata/_custom_type_script = "uid://chiu2sdnimpao"
+source_data = Array[ExtResource("2")]([SubResource("src")])
+objective_data = Array[ExtResource("3")]([SubResource("o0")])
+gear_limits = Array[ExtResource("4")]([SubResource("lS"), SubResource("lC")])

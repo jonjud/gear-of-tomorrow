@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PartData" format=3]
+
+[ext_resource type="Script" path="res://data/part_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+name = "gear 24:16"
+is_compound = true
+teeth_a = 24
+teeth_b = 16

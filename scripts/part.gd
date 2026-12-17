@@ -5,6 +5,7 @@ var data : PartData
 var origin_cell : Vector2i
 var cell_size : int
 var rot : int = 0
+const INK := Color("1f3a5f") # หมึกน้ำเงิน
 var angle : float = 0.0 # มุมที่ใช้วาด (เรเดียน)
 
 
@@ -61,35 +62,54 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var color := Color.ORANGE
+	# สีแบบแปลน: ทองเหลือง = กำลังหมุน, หมึกแดง = ติดขัด
+	var color := Color("b9ae93") # เฟืองที่ยังไม่มีแรง
+	if rotating_velocity != 0.0:
+		color = Color("c9a24b")
 	if is_source:
-		color = Color.SIENNA #great song btw
-	if objective_data != null:  # เป้าหมาย = สีเขียว
-		color = Color.SEA_GREEN
+		color = Color("8a5a2b")
+	if objective_data != null:
+		color = Color("4f8a6b") if rotating_velocity != 0.0 else Color("7d93b2")
 	if is_conflicting:
-		color = Color.FIREBRICK
+		color = Color("a8322a")
+
 	if data.is_compound:
 		var second := Vector2i(1, 0) if rot % 2 == 0 else Vector2i(0, 1)
 		var half := Vector2.ONE * cell_size / 2.0
-		draw_line(half, Vector2(second * cell_size) + half, Color.DIM_GRAY, 12.0) # แกนร่วม
+		draw_line(half, Vector2(second * cell_size) + half, INK, 12.0) # แกนร่วม
 		for offset in [Vector2i.ZERO, second]:
 			var teeth := data.get_teeth_at(offset, rot)
 			var center := Vector2(offset * cell_size) + half
 			_draw_gear(center, cell_size / 2.0, teeth, color)
 			draw_string(ThemeDB.fallback_font, center + Vector2(-10, -8), str(teeth),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.BLACK)
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 16, INK)
 	else:
 		var radius := data.size * cell_size / 2.0
 		_draw_gear(Vector2.ONE * radius, radius, data.teeth, color)
 
-# draw a gear by recievin a center by calculate the center first
 func _draw_gear(center : Vector2, radius : float, teeth : int, color : Color) -> void:
 	draw_set_transform(center, angle)
-	for i in range(teeth): #draw teeth
+	var texture := _gear_texture(teeth)
+	if texture:
+		var tint := Color("e0584c") if is_conflicting else Color.WHITE
+		draw_texture_rect(texture, Rect2(-Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, tint)
+		draw_set_transform(Vector2.ZERO)
+		return
+	for i in range(teeth):
 		var dir := Vector2.from_angle(TAU * i / teeth)
 		draw_line(dir * radius * 0.75, dir * radius, color, 5.0)
 	draw_circle(Vector2.ZERO, radius * 0.8, color)
-	for i in range(4): #draw a line in gear
-		draw_line(Vector2.ZERO, Vector2.from_angle(TAU * i / 4) * radius * 0.65, Color.BLACK, 3.0)
-	draw_circle(Vector2.ZERO, radius * 0.15, Color.BLACK) #draw circle as center of the gear
-	draw_set_transform(Vector2.ZERO) #return to its def
+	draw_arc(Vector2.ZERO, radius * 0.8, 0.0, TAU, 48, INK, 1.5, true)
+	for i in range(4):
+		draw_line(Vector2.ZERO, Vector2.from_angle(TAU * i / 4) * radius * 0.65, INK, 3.0)
+	draw_circle(Vector2.ZERO, radius * 0.15, INK)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _gear_texture(teeth : int) -> Texture2D:
+	if is_source:
+		return Art.get_texture("gear_source")
+	if objective_data != null:
+		return Art.get_texture("gear_target")
+	var sizes := {8: "gear_small", 16: "gear_medium", 24: "gear_big"}
+	return Art.get_texture(sizes.get(teeth, "gear_small"))
