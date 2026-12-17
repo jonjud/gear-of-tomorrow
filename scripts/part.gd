@@ -19,6 +19,7 @@ var is_locked : bool = false
 
 #Objectivius
 var objective_data: ObjectiveData
+var badge : String = "" # เลขเป้าหมาย
 
 
 #runtime values
@@ -81,11 +82,16 @@ func _draw() -> void:
 			var teeth := data.get_teeth_at(offset, rot)
 			var center := Vector2(offset * cell_size) + half
 			_draw_gear(center, cell_size / 2.0, teeth, color)
-			draw_string(ThemeDB.fallback_font, center + Vector2(-10, -8), str(teeth),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 16, INK)
+			draw_circle(center, 12.0, Color("fbf5e6"))
+			draw_string(ThemeDB.fallback_font, center + Vector2(-12, 5), str(teeth),
+				HORIZONTAL_ALIGNMENT_CENTER, 24, 14, INK)
 	else:
 		var radius := data.size * cell_size / 2.0
 		_draw_gear(Vector2.ONE * radius, radius, data.teeth, color)
+	if badge != "":
+		draw_circle(Vector2(12, 12), 12.0, INK)
+		draw_string(ThemeDB.fallback_font, Vector2(0, 18), badge,
+			HORIZONTAL_ALIGNMENT_CENTER, 24, 16, Color("fbf5e6"))
 
 func _draw_gear(center : Vector2, radius : float, teeth : int, color : Color) -> void:
 	draw_set_transform(center, angle)
@@ -111,5 +117,5 @@ func _gear_texture(teeth : int) -> Texture2D:
 		return Art.get_texture("gear_source")
 	if objective_data != null:
 		return Art.get_texture("gear_target")
-	var sizes := {8: "gear_small", 16: "gear_medium", 24: "gear_big"}
+	var sizes := {8: "gear_small", 16: "gear_medium", 24: "gear_large"}
 	return Art.get_texture(sizes.get(teeth, "gear_small"))

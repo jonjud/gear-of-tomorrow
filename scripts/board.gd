@@ -52,19 +52,42 @@ func _draw() -> void:
 	#Draw a Horizontal Line 
 	for r in range(rows + 1):
 		draw_line(Vector2(0,r*cell),Vector2(columns * cell,r*cell),Color("1f3a5f", 0.25))
-	if hover_cell != Vector2i(-1,-1):
-		draw_rect(Rect2(hover_cell * cell, Vector2(cell,cell)),Color("c9a24b", 0.35))
 	for board_cell in board_restricted_cells:
 		_draw_restricted(Vector2(board_cell * cell))
-	var frame := Rect2(0, 0, columns * cell, rows * cell)
-	draw_rect(frame, Color("1f3a5f"), false, 2.0)
-	draw_rect(frame.grow(8), Color("1f3a5f"), false, 1.0)
+	draw_rect(Rect2(0, 0, columns * cell, rows * cell), Color("1f3a5f"), false, 2.0)
+	_draw_ghost()
+
+# เงาของชิ้นที่ถือ: เขียว = วางได้, แดง = วางไม่ได้
+func _draw_ghost() -> void:
+	if hover_cell == Vector2i(-1, -1):
+		return
+	if remove_mode:
+		draw_rect(Rect2(hover_cell * cell, Vector2(cell, cell)), Color("a8322a"), false, 4.0)
+		return
+	if gears.has(hover_cell):
+		return
+	var footprint := selected_data.get_footprint(selected_rot)
+	var area := Rect2(hover_cell * cell, footprint * cell)
+	var ok := can_place(hover_cell, selected_data)
+	draw_rect(area, Color("3f7a58" if ok else "a8322a", 0.25))
+	Hud.draw_piece(self, selected_data, selected_rot, area.position, cell, 0.55)
+
+func can_place(c : Vector2i, data : PartData) -> bool:
+	var footprint := data.get_footprint(selected_rot)
+	if not Rect2i(0, 0, columns, rows).encloses(Rect2i(c, footprint)):
+		return false
+	if remaining_gear_counts.get(data, 0) <= 0:
+		return false
+	for check_cell in get_occupied_cells(c, footprint):
+		if gears.has(check_cell) or board_restricted_cells.has(check_cell):
+			return false
+	return true
 
 
 func _draw_restricted(p : Vector2) -> void:
 	var art := Art.get_texture("restricted")
 	if art:
-		draw_texture_rect(art, Rect2(p, Vector2(cell, cell)), false)
+		draw_texture_rect(art, Rect2(p, Vector2(cell, cell)), false, Color(1, 1, 1, 0.45)) # จางลงให้เฟืองเด่น
 		return
 	var ink := Color("1f3a5f")
 	draw_rect(Rect2(p, Vector2(cell, cell)), Color(ink, 0.15))
@@ -108,14 +131,8 @@ func get_occupied_cells(origin_cell: Vector2i, footprint: Vector2i) -> Array[Vec
 
 
 func try_place(c: Vector2i, data: PartData) -> void:
-	var footprint := data.get_footprint(selected_rot)
-	if not Rect2i(0, 0, columns, rows).encloses(Rect2i(c, footprint)):
+	if not can_place(c, data):
 		return
-	if remaining_gear_counts.get(data, 0) <= 0:
-		return
-	for check_cell in get_occupied_cells(c, footprint):
-		if gears.has(check_cell) or board_restricted_cells.has(check_cell):
-			return
 	create_part(c, data, selected_rot)
 	remaining_gear_counts[data] -= 1
 	initialize_gear_system()
@@ -211,8 +228,10 @@ func load_level(level_data: LevelData) -> void:
 		create_source(source_data)
 		index += 1
 	# Create objectives
+	var number := 1
 	for objective in level_data.objective_data:
-		create_objective(objective)
+		create_objective(objective).badge = str(number) # เลขตรงกับการ์ดเป้าหมาย
+		number += 1
 	# Calculate gear system
 	initialize_gear_system()
 
@@ -376,5 +395,6 @@ func initialize_gear_system() -> void:
 	for part in get_unique_parts():
 		part.queue_redraw()
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	highlight_grid()
+	queue_redraw() # เงาต้องเปลี่ยนตามชิ้นและทิศที่เลือก
