@@ -60,6 +60,10 @@ test_1_step={
 ]
 }
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://scripts/translations.en.translation", "res://scripts/translations.th.translation")
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

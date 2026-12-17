@@ -4,6 +4,7 @@ extends Control
 
 signal reset_pressed
 signal next_pressed
+signal language_pressed
 
 const INK := Color("1f3a5f")
 const PAPER := Color("fbf5e6")
@@ -23,21 +24,20 @@ var tray_buttons : Dictionary = {}
 var remove_button : Button
 var rotate_button : Button
 var next_button : Button
-var serif : SystemFont
+var serif : Font
 var run_text := ""
 var best_text := ""
 
 func setup(p_board) -> void:
 	board = p_board
 	mouse_filter = Control.MOUSE_FILTER_IGNORE # ให้แตะทะลุไปถึงกระดานได้
-	serif = SystemFont.new()
-	serif.font_names = PackedStringArray(["Georgia", "Times New Roman", "DejaVu Serif", "serif"])
-	serif.font_weight = 700
+	serif = preload("res://assets/fonts/Trirong-Bold.ttf")
+	ThemeDB.fallback_font = preload("res://assets/fonts/Trirong-Regular.ttf")
 	theme = _make_theme()
 
-	var reset := _button(self, Rect2(976, 14, 130, 52), tr("Reset"))
+	var reset := _button(self, Rect2(976, 14, 130, 52), "Reset")
 	reset.pressed.connect(func(): reset_pressed.emit())
-	next_button = _button(self, Rect2(1118, 14, 138, 52), tr("Next >"))
+	next_button = _button(self, Rect2(1118, 14, 138, 52), "Next >")
 	next_button.pressed.connect(func(): next_pressed.emit())
 
 	var tray := HBoxContainer.new()
@@ -53,14 +53,17 @@ func setup(p_board) -> void:
 			board.inspected = null)
 		button.draw.connect(_draw_tray_card.bind(button, data))
 		tray_buttons[data] = button
-	remove_button = _button(tray, Rect2(0, 0, 106, 92), tr("Remove"))
+	remove_button = _button(tray, Rect2(0, 0, 106, 92), "Remove")
 	remove_button.pressed.connect(func(): board.remove_mode = not board.remove_mode)
 	_set_icon(remove_button, "icon_remove")
 
-	rotate_button = _button(self, Rect2(PANEL_X + 308, 510, 100, 48), tr("Rotate (R)"))
+	rotate_button = _button(self, Rect2(PANEL_X + 308, 510, 100, 48), "Rotate (R)")
 	rotate_button.add_theme_font_size_override("font_size", 15)
 	rotate_button.pressed.connect(func(): board.selected_rot = (board.selected_rot + 1) % 4)
 	_set_icon(rotate_button, "icon_rotate")
+	
+	var lang := _button(self, Rect2(720, 636, 96, 52), "TH / EN")
+	lang.pressed.connect(func(): language_pressed.emit())
 
 func _draw_tray_card(button : Button, data : PartData) -> void:
 	var footprint := data.get_footprint(0)

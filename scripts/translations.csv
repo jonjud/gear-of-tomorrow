@@ -1,0 +1,48 @@
+keys,en,th
+LEVEL,LEVEL,ด่าน
+Reset,Reset,เริ่มใหม่
+Next >,Next >,ต่อไป >
+Remove,Remove,รื้อ
+Rotate (R),Rotate (R),หมุน (R)
+Drive every numbered target to its goal,Drive every numbered target to its goal,ส่งแรงให้เป้าหมายทุกตัวได้ตามที่ต้องการ
+JAMMED! Gears fight each other - remove one,JAMMED! Gears fight each other - remove one,ติดขัด! เฟืองขัดกันเอง ลองรื้อออกหนึ่งตัว
+LEVEL COMPLETE!,LEVEL COMPLETE!,ผ่านด่าน!
+GOALS,GOALS,เป้าหมาย
+Source:,Source:,ต้นทาง:
+Need,Need,ต้องการ
+Now,Now,ตอนนี้
+stopped,stopped,หยุดนิ่ง
+REMOVE MODE,REMOVE MODE,โหมดรื้อ
+Tap a gear to take it back,Tap a gear to take it back,แตะเฟืองเพื่อเก็บคืน
+HOLDING,HOLDING,ถืออยู่
+Double,Double,เฟืองคู่
+Small,Small,เล็ก
+Medium,Medium,กลาง
+Large,Large,ใหญ่
+in,in,เข้า
+out,out,ออก
+teeth,teeth,ฟัน
+cells,cells,ช่อง
+CW,CW,ตามเข็ม
+CCW,CCW,ทวนเข็ม
+WHY IT JAMS (red boxes),WHY IT JAMS (red boxes),ทำไมติดขัด (กรอบแดง)
+"These two gears touch, but","These two gears touch, but",สองเฟืองนี้แตะกัน แต่
+both want to turn the same way,both want to turn the same way,อยากหมุนทางเดียวกัน
+their speeds do not match,their speeds do not match,ความเร็วไม่ตรงกัน
+Break that loop to free the machine.,Break that loop to free the machine.,ตัดวงนั้นเพื่อให้เครื่องเดินต่อ
+WHY?,WHY?,ทำไม?
+Tap any gear to see how it gets,Tap any gear to see how it gets,แตะเฟืองตัวไหนก็ได้เพื่อดูที่มา
+its speed and direction.,its speed and direction.,ของความเร็วและทิศ
+SOURCE,SOURCE,ต้นทาง
+The engine. Everything starts here.,The engine. Everything starts here.,เครื่องจักรต้นกำลัง ทุกอย่างเริ่มที่นี่
+STOPPED,STOPPED,ไม่หมุน
+It touches no powered gear.,It touches no powered gear.,ไม่ได้แตะเฟืองที่มีแรง
+"Gears connect side by side, not diagonally.","Gears connect side by side, not diagonally.",เฟืองต่อกันแบบด้านชนด้าน ไม่ใช่แนวทแยง
+Pushed by,Pushed by,ได้แรงจาก
+Speed,Speed,ความเร็ว
+Double: both ends spin together.,Double: both ends spin together.,เฟืองคู่: สองฝั่งหมุนไปด้วยกัน
+Turns opposite to its driver; both ends spin together.,Turns opposite to its driver; both ends spin together.,หมุนสวนกับตัวขับ และสองฝั่งหมุนไปด้วยกัน
+Touching gears turn opposite ways.,Touching gears turn opposite ways.,เฟืองที่ขบกันหมุนสวนทางกัน
+JAM,JAM,ขัด
+This round %d p. / %d slots,This round %d p. / %d slots,รอบนี้ %d ชิ้น / %d ช่อง
+Best %d p. / %d slots,Best %d p. / %d slots,ดีสุด %d ชิ้น / %d ช่อง

@@ -1,4 +1,3 @@
-# ชั้นบนสุด: ป้ายทิศ+ความเร็วของทุกเฟือง และวงเน้นชิ้นที่กำลังดู
 extends Node2D
 
 const INK := Color("1f3a5f")
@@ -15,14 +14,14 @@ func _process(_delta : float) -> void:
 func _draw() -> void:
 	var seen = board.inspected
 	if is_instance_valid(seen) and not board.has_gear_conflict and is_instance_valid(seen.driver):
-		_link(seen.driver, seen) # วาดก่อน ป้ายความเร็วจะได้ทับเส้น ไม่ถูกเส้นบัง
+		_link(seen.driver, seen) 
 	var cell : float = board.cell
 	for part in board.get_unique_parts():
 		if not part.is_source_connecting:
 			continue
 		var footprint : Vector2i = part.data.get_footprint(part.rot)
 		var spots : Array = []
-		if part.data.is_compound: # สองฝั่งหมุนเท่ากัน ติดป้ายเดียวพอ
+		if part.data.is_compound: 
 			spots.append(Vector2(part.origin_cell) * cell + Vector2(cell / 2.0, cell))
 		else:
 			spots.append(Vector2(part.origin_cell) * cell + Vector2(footprint.x * cell / 2.0, footprint.y * cell))
@@ -79,7 +78,7 @@ func _tag(center : Vector2, part) -> void:
 	draw_rect(rect, PAPER)
 	draw_rect(rect, color, false, 1.5)
 	if part.is_conflicting:
-		draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, 14), "JAM", HORIZONTAL_ALIGNMENT_CENTER, 58, 13, color)
+		draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, 14), tr("JAM"), HORIZONTAL_ALIGNMENT_CENTER, 58, 13, color)
 		return
 	# ลูกศรโค้งบอกทิศ
 	var c := rect.position + Vector2(10, 9)
