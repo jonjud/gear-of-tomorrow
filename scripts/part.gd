@@ -5,6 +5,7 @@ var data : PartData
 var origin_cell : Vector2i
 var cell_size : int
 var rot : int = 0
+var angle : float = 0.0 # มุมที่ใช้วาด (เรเดียน)
 
 
 # Initial values actually purpos is not to get delete
@@ -51,21 +52,44 @@ func setup(d : PartData, ori_cell : Vector2i,p_cell_size : int, p_rot : int = 0)
 func teeth_at(board_cell : Vector2i) -> int:
 	return data.get_teeth_at(board_cell - origin_cell, rot)
 
+# หมุนภาพตามค่าที่คำนวณได้ (ไม่มีฟิสิกส์)
+func _process(delta: float) -> void:
+	if is_conflicting or rotating_velocity == 0.0:
+		return
+	var direction := 1.0 if is_cw else -1.0 # จอ Godot แกน y ชี้ลง มุมบวก = ตามเข็ม
+	angle = wrapf(angle + direction * rotating_velocity * TAU / 60.0 * delta, 0.0, TAU)
+	queue_redraw()
+
 func _draw() -> void:
-	var rect := Rect2(Vector2.ZERO, Vector2(data.get_footprint(rot) * cell_size))
 	var color := Color.ORANGE
 	if is_source:
-		color = Color.SIENNA
+		color = Color.SIENNA #great song btw
 	if objective_data != null:  # เป้าหมาย = สีเขียว
 		color = Color.SEA_GREEN
 	if is_conflicting:
 		color = Color.FIREBRICK
-	draw_rect(rect, color)
-	draw_rect(rect, Color.BLACK, false, 2.0)
-	if data.is_compound:  # เขียนจำนวนฟันของแต่ละฝั่ง
+	if data.is_compound:
 		var second := Vector2i(1, 0) if rot % 2 == 0 else Vector2i(0, 1)
+		var half := Vector2.ONE * cell_size / 2.0
+		draw_line(half, Vector2(second * cell_size) + half, Color.DIM_GRAY, 12.0) # แกนร่วม
 		for offset in [Vector2i.ZERO, second]:
-			draw_string(ThemeDB.fallback_font,
-				Vector2(offset * cell_size) + Vector2(20, cell_size / 2.0 + 6),
-				str(data.get_teeth_at(offset, rot)),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.BLACK)
+			var teeth := data.get_teeth_at(offset, rot)
+			var center := Vector2(offset * cell_size) + half
+			_draw_gear(center, cell_size / 2.0, teeth, color)
+			draw_string(ThemeDB.fallback_font, center + Vector2(-10, -8), str(teeth),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.BLACK)
+	else:
+		var radius := data.size * cell_size / 2.0
+		_draw_gear(Vector2.ONE * radius, radius, data.teeth, color)
+
+# draw a gear by recievin a center by calculate the center first
+func _draw_gear(center : Vector2, radius : float, teeth : int, color : Color) -> void:
+	draw_set_transform(center, angle)
+	for i in range(teeth): #draw teeth
+		var dir := Vector2.from_angle(TAU * i / teeth)
+		draw_line(dir * radius * 0.75, dir * radius, color, 5.0)
+	draw_circle(Vector2.ZERO, radius * 0.8, color)
+	for i in range(4): #draw a line in gear
+		draw_line(Vector2.ZERO, Vector2.from_angle(TAU * i / 4) * radius * 0.65, Color.BLACK, 3.0)
+	draw_circle(Vector2.ZERO, radius * 0.15, Color.BLACK) #draw circle as center of the gear
+	draw_set_transform(Vector2.ZERO) #return to its def

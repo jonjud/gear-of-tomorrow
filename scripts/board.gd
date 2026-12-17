@@ -13,6 +13,7 @@ var small : PartData = preload("res://resources/small_gear.tres")
 var medium : PartData = preload("res://resources/medium_gear.tres")
 var big : PartData = preload("res://resources/big_gear.tres")
 var compound : PartData = preload("res://resources/compound_gear.tres")
+var remove_mode : bool = false # สำหรับแท็บเล็ตที่ไม่มีคลิกขวา
 var selected_rot : int = 0 # 0-3 กด R เพื่อหมุน
 var has_gear_conflict : bool = false
 var is_level_completed: bool = false
@@ -237,23 +238,32 @@ func _input(event: InputEvent) -> void:
 		selected_rot = (selected_rot + 1) % 4
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		if event.is_pressed() and event.button_index == MOUSE_BUTTON_LEFT:
-			try_place(pos_to_cell(get_local_mouse_position()),selected_data)
-		elif event.is_pressed() and event.button_index == MOUSE_BUTTON_RIGHT:
-			var mouse_posi : Vector2i = pos_to_cell(get_local_mouse_position())
-			if  mouse_posi not in gears:
-				return
-			var gear_there : Part = gears[mouse_posi]
-			var occupied : Array = get_occupied_cells(gear_there.origin_cell, gear_there.data.get_footprint(gear_there.rot))
-			if gear_there.is_locked:
-				return
-			for i in occupied:
-				gears.erase(i)
-			remaining_gear_counts[gear_there.data] = remaining_gear_counts.get(gear_there.data, 0) + 1
-			gear_there.queue_free()
-			initialize_gear_system()
-			
+	if event is InputEventMouseButton and event.is_pressed():
+		var c := pos_to_cell(get_local_mouse_position())
+		if event.button_index == MOUSE_BUTTON_RIGHT or (event.button_index == MOUSE_BUTTON_LEFT and remove_mode):
+			try_remove(c)
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			try_place(c, selected_data)
+
+func try_remove(c : Vector2i) -> void:
+	if not gears.has(c):
+		return
+	var part : Part = gears[c]
+	if part.is_locked:
+		return
+	for occupied in get_occupied_cells(part.origin_cell, part.data.get_footprint(part.rot)):
+		gears.erase(occupied)
+	remaining_gear_counts[part.data] = remaining_gear_counts.get(part.data, 0) + 1
+	part.queue_free()
+	initialize_gear_system()
+
+# ติดขัดที่ไหนก็ตาม ทั้งขบวนที่ต่อกับต้นทางล็อกหมด
+func lock_jammed_train() -> void:
+	if not has_gear_conflict:
+		return
+	for part in get_unique_parts():
+		if part.is_source_connecting:
+			part.is_conflicting = true
 
 func reset_all() -> void:
 		for gear in gears:
@@ -344,6 +354,7 @@ func initialize_gear_system() -> void:
 	setup_source()
 	propagate_gear_motion()
 	check_gears_conflict()
+	lock_jammed_train()
 	check_level_completion()
 	for part in get_unique_parts():
 		part.queue_redraw()
