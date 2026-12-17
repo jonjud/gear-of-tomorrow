@@ -118,28 +118,32 @@ func _draw_goals() -> void:
 
 	var y := 118.0
 	var number := 1
-	for target in board.get_objective_parts():
+	var targets = board.get_objective_parts()
+	var h := 66.0 if targets.size() > 3 else 86.0 # เป้าหมายเยอะ ใช้การ์ดเตี้ยลง
+	var top := h * 0.39
+	var bottom := h * 0.82
+	for target in targets:
 		var want = target.objective_data
 		var connected : bool = target.is_source_connecting and not board.has_gear_conflict
 		var dir_ok : bool = connected and target.is_cw == want.obj_req_is_cw
 		var speed_ok : bool = connected and absf(target.rotating_velocity - want.obj_req_velocity) <= want.obj_tolerance
 		var done := dir_ok and speed_ok
-		_card(Rect2(PANEL_X, y, PANEL_W, 86), GREEN if done else INK, 4 if done else 2)
-		draw_circle(Vector2(PANEL_X + 30, y + 43), 18, INK)
-		_text(Vector2(PANEL_X + 24, y + 51), str(number), 22, PAPER)
-		_text(Vector2(PANEL_X + 62, y + 34), tr("Need"), 18)
-		_draw_direction(Vector2(PANEL_X + 138, y + 27), 12, want.obj_req_is_cw, INK)
-		_text(Vector2(PANEL_X + 162, y + 34), "%s  %s RPM" % [_dir_name(want.obj_req_is_cw), _num(want.obj_req_velocity)], 20)
-		_text(Vector2(PANEL_X + 62, y + 70), tr("Now"), 18)
+		_card(Rect2(PANEL_X, y, PANEL_W, h), GREEN if done else INK, 4 if done else 2)
+		draw_circle(Vector2(PANEL_X + 30, y + h / 2.0), 18, INK)
+		_text(Vector2(PANEL_X + 24, y + h / 2.0 + 8), str(number), 22, PAPER)
+		_text(Vector2(PANEL_X + 62, y + top), tr("Need"), 18)
+		_draw_direction(Vector2(PANEL_X + 138, y + top - 7), 12, want.obj_req_is_cw, INK)
+		_text(Vector2(PANEL_X + 162, y + top), "%s  %s RPM" % [_dir_name(want.obj_req_is_cw), _num(want.obj_req_velocity)], 20)
+		_text(Vector2(PANEL_X + 62, y + bottom), tr("Now"), 18)
 		if connected:
-			_draw_direction(Vector2(PANEL_X + 138, y + 63), 12, target.is_cw, GREEN if dir_ok else RED)
-			_text(Vector2(PANEL_X + 162, y + 70), _dir_name(target.is_cw), 20, GREEN if dir_ok else RED)
-			_text(Vector2(PANEL_X + 268, y + 70), "%s RPM" % _num(target.rotating_velocity), 20, GREEN if speed_ok else RED)
+			_draw_direction(Vector2(PANEL_X + 138, y + bottom - 7), 12, target.is_cw, GREEN if dir_ok else RED)
+			_text(Vector2(PANEL_X + 162, y + bottom), _dir_name(target.is_cw), 20, GREEN if dir_ok else RED)
+			_text(Vector2(PANEL_X + 268, y + bottom), "%s RPM" % _num(target.rotating_velocity), 20, GREEN if speed_ok else RED)
 		else:
-			_text(Vector2(PANEL_X + 162, y + 70), tr("stopped"), 20, Color(INK, 0.6))
+			_text(Vector2(PANEL_X + 162, y + bottom), tr("stopped"), 20, Color(INK, 0.6))
 		if done:
-			_text(Vector2(PANEL_X + 368, y + 34), tr("OK"), 22, GREEN)
-		y += 94.0
+			_text(Vector2(PANEL_X + 368, y + top), tr("OK"), 22, GREEN)
+		y += h + 5.0 if h < 86.0 else 94.0
 		number += 1
 
 func _draw_holding() -> void:

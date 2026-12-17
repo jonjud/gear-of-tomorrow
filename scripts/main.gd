@@ -13,6 +13,10 @@ var levels: Array[LevelData] = [
 	preload("res://resources/level/level_7.tres"),
 	preload("res://resources/level/level_8.tres"),
 	preload("res://resources/level/level_9.tres"),
+	preload("res://resources/level/level_10.tres"),
+	preload("res://resources/level/level_11.tres"),
+	preload("res://resources/level/level_12.tres"),
+	preload("res://resources/level/level_13.tres"),
 ]
 
 func _ready() -> void:
