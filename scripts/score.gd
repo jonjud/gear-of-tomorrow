@@ -1,26 +1,17 @@
 class_name Score
 const PATH := "user://scores.cfg"
 
-static func save_best(level_key : StringName , pieces : int, area : int) -> void:
-	var cfg : ConfigFile = ConfigFile.new()
+static func save_best(key: String, pieces: int, area: int) -> void:
+	var cfg := ConfigFile.new()
 	cfg.load(PATH)
-	
-	cfg.set_value(level_key, "pieces", pieces)
-	cfg.set_value(level_key,"area",area)
-	cfg.save(PATH)
+	var old : Vector2i = cfg.get_value(key, "best", Vector2i.ZERO)
+	var new := Vector2i(pieces, area)
+	if old == Vector2i.ZERO or new < old: # compare piece first
+		cfg.set_value(key, "best", new)
+		cfg.save(PATH)
 
 
-static func load_best(level_key : StringName) -> Dictionary:
-	var cfg : ConfigFile = ConfigFile.new()
-	var err := cfg.load(PATH)
-	
-	if err != OK:
-		return {}
-	
-	if not cfg.has_section(String(level_key)):
-		return {}
-	
-	return {
-		"pieces" : cfg.get_value(level_key, "pieces", 0),
-		"area" : cfg.get_value(level_key,"area",0)
-	}
+static func load_best(key: String) -> Vector2i:
+	var cfg := ConfigFile.new()
+	cfg.load(PATH)
+	return cfg.get_value(key, "best", Vector2i.ZERO)

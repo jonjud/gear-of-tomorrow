@@ -23,7 +23,9 @@ var tray_buttons : Dictionary = {}
 var remove_button : Button
 var rotate_button : Button
 var next_button : Button
-var serif : SystemFont # ฟอนต์หัวเรื่องแบบแบบแปลนวิกตอเรีย (ใช้ฟอนต์ในเครื่อง)
+var serif : SystemFont
+var run_text := ""
+var best_text := ""
 
 func setup(p_board) -> void:
 	board = p_board
@@ -131,6 +133,8 @@ func _draw_header() -> void:
 		message = tr("LEVEL COMPLETE!")
 		color = GREEN
 	_text(Vector2(244, 49), message, 21, color, serif)
+	_text(Vector2(800, 36), run_text, 14)
+	_text(Vector2(800, 58), best_text, 14)
 
 func _draw_goals() -> void:
 	_text(Vector2(PANEL_X, 104), tr("GOALS"), 22, INK, serif)

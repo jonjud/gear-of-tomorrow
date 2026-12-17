@@ -30,6 +30,7 @@ func _ready() -> void:
 		level_index += 1
 		load_current())
 	load_current()
+	board.level_completed.connect(_on_level_completed)
 
 func load_current() -> void:
 	board.load_level(levels[level_index])
@@ -38,3 +39,20 @@ func load_current() -> void:
 	board.selected_data = levels[level_index].gear_limits[0].gear_part # ถือชิ้นแรกของด่าน
 	hud.level_text = "%s %d / %d" % [tr("LEVEL"), level_index + 1, levels.size()]
 	hud.has_next = level_index < levels.size() - 1
+
+func _on_level_completed() ->void:
+	var key := String(levels[level_index].level_key)
+	if key.is_empty():
+		push_warning("This level has no level_key")
+		return
+	var pieces := 0
+	var area := 0
+	for i in board.get_unique_parts():
+		if not i.is_locked:
+			pieces += 1
+			var footprint : Vector2i = i.data.get_footprint(i.rot)
+			area += footprint.x * footprint.y
+	Score.save_best(key, pieces, area)
+	var best := Score.load_best(key)
+	hud.run_text = "This round %d p. / %d slots" % [pieces, area]
+	hud.best_text = "Best %d p. / %d slots" % [best.x, best.y]
