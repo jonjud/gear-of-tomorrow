@@ -5,6 +5,7 @@ extends Control
 signal reset_pressed
 signal next_pressed
 signal language_pressed
+signal journal_pressed
 
 const INK := Color("1f3a5f")
 const PAPER := Color("fbf5e6")
@@ -62,8 +63,11 @@ func setup(p_board) -> void:
 	rotate_button.pressed.connect(func(): board.selected_rot = (board.selected_rot + 1) % 4)
 	_set_icon(rotate_button, "icon_rotate")
 	
-	var lang := _button(self, Rect2(720, 636, 96, 52), "TH / EN")
+	var lang := _button(self, Rect2(720, 616, 96, 44), "TH / EN")
 	lang.pressed.connect(func(): language_pressed.emit())
+	
+	var book := _button(self, Rect2(720, 668, 96, 44), "Journal")
+	book.pressed.connect(func(): journal_pressed.emit())
 
 func _draw_tray_card(button : Button, data : PartData) -> void:
 	var footprint := data.get_footprint(0)

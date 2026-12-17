@@ -3,6 +3,7 @@ extends Node2D
 @onready var board = $board
 var hud := Hud.new()
 var level_index := 0
+var journal : Panel = Journal.new()
 var levels: Array[LevelData] = [
 	preload("res://resources/level/level_1.tres"),
 	preload("res://resources/level/level_2.tres"),
@@ -25,6 +26,9 @@ func _ready() -> void:
 	add_child(layer)
 	layer.add_child(hud)
 	hud.setup(board)
+	journal.theme = hud.theme
+	layer.add_child(journal)
+	hud.journal_pressed.connect(func(): journal.show_page(1))
 	hud.reset_pressed.connect(load_current)
 	hud.next_pressed.connect(func():
 		level_index += 1
