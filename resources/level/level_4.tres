@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="LevelData" format=3]
+
+[ext_resource type="Script" path="res://data/level_data.gd" id="1"]
+[ext_resource type="Script" path="res://data/source_data.gd" id="2"]
+[ext_resource type="Script" path="res://data/objective_data.gd" id="3"]
+[ext_resource type="Script" path="res://data/gear_limit_data.gd" id="4"]
+[ext_resource type="Resource" path="res://resources/sources/s/s_1.tres" id="5"]
+[ext_resource type="Resource" path="res://resources/small_gear.tres" id="6"]
+[ext_resource type="Resource" path="res://resources/compound_gear.tres" id="7"]
+
+[sub_resource type="Resource" id="obj"]
+script = ExtResource("3")
+obj_part = ExtResource("6")
+obj_placed_cell = Vector2i(6, 2)
+obj_req_velocity = 6.0
+
+[sub_resource type="Resource" id="lim_c"]
+script = ExtResource("4")
+gear_part = ExtResource("7")
+gear_amount = 1
+
+[sub_resource type="Resource" id="lim_s"]
+script = ExtResource("4")
+gear_part = ExtResource("6")
+gear_amount = 1
+
+[resource]
+script = ExtResource("1")
+level_key = &"lvl4"
+source_data = Array[ExtResource("2")]([ExtResource("5")])
+objective_data = Array[ExtResource("3")]([SubResource("obj")])
+gear_limits = Array[ExtResource("4")]([SubResource("lim_c"), SubResource("lim_s")])

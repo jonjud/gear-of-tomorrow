@@ -8,6 +8,7 @@ var levels: Array[LevelData] = [
 	preload("res://resources/level/level_1.tres"),
 	preload("res://resources/level/level_2.tres"),
 	preload("res://resources/level/level_3.tres"),
+	preload("res://resources/level/level_4.tres"),
 ]
 
 func _ready() -> void:
@@ -40,7 +41,8 @@ func _process(_delta: float) -> void:
 			now_dir = "CW" if target.is_cw else "CCW"
 		text += "Need: %s %.1f RPM\n" % [want_dir, want.obj_req_velocity]
 		text += "Now:  %s %.1f RPM\n\n" % [now_dir, target.rotating_velocity]
-	text += "Selected: %s\n" % board.selected_data.name 
+	text += "Selected: %s\n" % board.selected_data.name
+	text += "Rotation (R): %d\n" % board.selected_rot
 	for part in board.remaining_gear_counts:  
 		text += "%s: %d\n" % [part.name, board.remaining_gear_counts[part]]
 	if board.has_gear_conflict:

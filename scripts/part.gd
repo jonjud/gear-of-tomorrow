@@ -4,6 +4,7 @@ class_name Part
 var data : PartData
 var origin_cell : Vector2i
 var cell_size : int
+var rot : int = 0
 
 
 # Initial values actually purpos is not to get delete
@@ -33,10 +34,11 @@ func reset() -> void:
 
 #origin cell represent thee top-left cell , cause odd can easily find middle but even can't 
 
-func setup(d : PartData, ori_cell : Vector2i,p_cell_size : int) -> void:
+func setup(d : PartData, ori_cell : Vector2i,p_cell_size : int, p_rot : int = 0) -> void:
 	assert(d != null , "The part data an't be nully")
 	
 	data = d
+	rot = p_rot
 	origin_cell = ori_cell
 	cell_size = p_cell_size
 	
@@ -46,16 +48,24 @@ func setup(d : PartData, ori_cell : Vector2i,p_cell_size : int) -> void:
 	)
 	queue_redraw()
 
+func teeth_at(board_cell : Vector2i) -> int:
+	return data.get_teeth_at(board_cell - origin_cell, rot)
+
 func _draw() -> void:
-	var size_px := data.size * cell_size
-	draw_rect(
-		Rect2(Vector2.ZERO, Vector2(size_px, size_px)),
-		Color.ORANGE
-	)
+	var rect := Rect2(Vector2.ZERO, Vector2(data.get_footprint(rot) * cell_size))
+	var color := Color.ORANGE
 	if is_source:
-		draw_rect(
-		Rect2(Vector2.ZERO, Vector2(size_px, size_px)),
-		Color.SIENNA
-		)
+		color = Color.SIENNA
 	if objective_data != null:  # เป้าหมาย = สีเขียว
-		draw_rect(Rect2(Vector2.ZERO, Vector2(size_px, size_px)), Color.SEA_GREEN)
+		color = Color.SEA_GREEN
+	if is_conflicting:
+		color = Color.FIREBRICK
+	draw_rect(rect, color)
+	draw_rect(rect, Color.BLACK, false, 2.0)
+	if data.is_compound:  # เขียนจำนวนฟันของแต่ละฝั่ง
+		var second := Vector2i(1, 0) if rot % 2 == 0 else Vector2i(0, 1)
+		for offset in [Vector2i.ZERO, second]:
+			draw_string(ThemeDB.fallback_font,
+				Vector2(offset * cell_size) + Vector2(20, cell_size / 2.0 + 6),
+				str(data.get_teeth_at(offset, rot)),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.BLACK)

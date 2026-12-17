@@ -12,7 +12,8 @@ var selected_data : PartData
 var small : PartData = preload("res://resources/small_gear.tres")
 var medium : PartData = preload("res://resources/medium_gear.tres")
 var big : PartData = preload("res://resources/big_gear.tres")
-var source : PartData = preload("res://resources/sources/source_1.tres")
+var compound : PartData = preload("res://resources/compound_gear.tres")
+var selected_rot : int = 0 # 0-3 กด R เพื่อหมุน
 var has_gear_conflict : bool = false
 var is_level_completed: bool = false
 var was_level_completed: bool = false
@@ -79,42 +80,25 @@ func highlight_grid() -> void:
 
 # Return all cells occupied by a part
 # origin_cell = top-left cell
-func get_occupied_cells(origin_cell: Vector2i, size: int) -> Array[Vector2i]:
+func get_occupied_cells(origin_cell: Vector2i, footprint: Vector2i) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
-	
-	for x in range(size):
-		for y in range(size):
-			var check_cell := origin_cell + Vector2i(x, y)
-			cells.append(check_cell)
-	
-	return cells #cells that occupied
+	for x in range(footprint.x):
+		for y in range(footprint.y):
+			cells.append(origin_cell + Vector2i(x, y))
+	return cells
 
 
 func try_place(c: Vector2i, data: PartData) -> void:
-	var board_rect := Rect2i(0, 0, columns, rows)
-	var to_place := Rect2i(c, Vector2i(data.size, data.size))
-	
-	# Check board boundaries
-	if not board_rect.encloses(to_place):
+	var footprint := data.get_footprint(selected_rot)
+	if not Rect2i(0, 0, columns, rows).encloses(Rect2i(c, footprint)):
 		return
-
-	#check limits
 	if remaining_gear_counts.get(data, 0) <= 0:
 		return
-	
-	# Get all occupied cells
-	var occupied_cells := get_occupied_cells(c, data.size)
-	
-	# Check occupied cells
-	for check_cell in occupied_cells:
-		if gears.has(check_cell): #there's an occupied cell in gears dict
+	for check_cell in get_occupied_cells(c, footprint):
+		if gears.has(check_cell) or board_restricted_cells.has(check_cell):
 			return
-		if board_restricted_cells.has(check_cell):
-			return
-	
-	create_part(c,data)
+	create_part(c, data, selected_rot)
 	remaining_gear_counts[data] -= 1
-	#start gearing
 	initialize_gear_system()
 
 func create_source(source_data : SourceData) -> Part:
@@ -148,13 +132,11 @@ func get_objective_status(target: Part) -> ObjectiveStatus:
 	return ObjectiveStatus.PASSED_SPEC
 
 #Seperate the create function fom try place
-func create_part(c : Vector2i , data : PartData) -> Part:
+func create_part(c : Vector2i, data : PartData, rot : int = 0) -> Part:
 	var part : Part = Part.new()
-	part.setup(data,c,cell)
-	
-	var occupied : Array[Vector2i] = get_occupied_cells(c,data.size)
-	for check_cell in occupied:
-		gears[check_cell] = part #tell the system that the cell that occupied here were this part
+	part.setup(data, c, cell, rot)
+	for check_cell in get_occupied_cells(c, data.get_footprint(rot)):
+		gears[check_cell] = part
 	add_child(part)
 	return part
 
@@ -216,39 +198,21 @@ func load_level(level_data: LevelData) -> void:
 	initialize_gear_system()
 
 
-func get_neighbor_gears(p : Part) -> Array[Part]:
-	var home : Array[Vector2i] = get_occupied_cells(p.origin_cell,p.data.size)
-	# n = neighbor cell
-	var neighbors : Array[Part] = []
-	for cell in home:
-		
+# ทุกจุดที่ p แตะกับเฟืองอื่น (ชิ้นเดียวกันแตะได้หลายจุด และแต่ละจุดฟันอาจไม่เท่ากัน)
+func get_contacts(p : Part) -> Array[Dictionary]:
+	var contacts : Array[Dictionary] = []
+	for my_cell in get_occupied_cells(p.origin_cell, p.data.get_footprint(p.rot)):
 		for direction in DIRECTIONS:
-			var neighbor_cell := cell + direction
-			
-			#check if it is having gear in the cell we are considering 
-			#and this if it's not empty
-			if gears.has(neighbor_cell):
-				
-				#get the part in that cell
-					var neighbor : Part = gears[neighbor_cell]
-					
-					#not self , not empty and not duplicate
-					if neighbor != p and not neighbors.has(neighbor):
-						#assign neighbor part
-						neighbors.append(neighbor)
-					
-	return neighbors
+			var other_cell := my_cell + direction
+			if gears.has(other_cell) and gears[other_cell] != p:
+				contacts.append({"gear": gears[other_cell], "my_cell": my_cell, "other_cell": other_cell})
+	return contacts
 
-func operating(driver : Part , driven : Part) -> void:
-	#N1T1 = N2T2 > N2 = N1* (T1/T2) = N1 / GR
-	#driver.reset()
-	#driven.reset()
-	driven.is_cw = !driver.is_cw
-	var gr : float = driver.data.get_gear_ratio(driven.data)
-	driven.rotating_velocity = driver.rotating_velocity / gr
-	if driver.is_source_connecting:
-		driven.is_source_connecting = true
-	print (driven.rotating_velocity)
+func operating(driver : Part, driven : Part, driver_cell : Vector2i, driven_cell : Vector2i) -> void:
+	# N1 * T1 = N2 * T2 โดย T คือฟันของฝั่งที่แตะกันจริง
+	driven.is_cw = not driver.is_cw
+	driven.rotating_velocity = driver.rotating_velocity * driver.teeth_at(driver_cell) / driven.teeth_at(driven_cell)
+	driven.is_source_connecting = driver.is_source_connecting
 
 func check_source() -> Array[Part]:
 	var source_array : Array[Part]
@@ -267,8 +231,10 @@ func _input(event: InputEvent) -> void:
 		selected_data = medium
 	elif event.is_action_pressed("big_gear"):
 		selected_data = big
-	elif event.is_action_pressed("source"):
-		selected_data = source
+	elif event.is_action_pressed("compound_gear"):
+		selected_data = compound
+	elif event.is_action_pressed("rotate_part"):
+		selected_rot = (selected_rot + 1) % 4
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -279,7 +245,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if  mouse_posi not in gears:
 				return
 			var gear_there : Part = gears[mouse_posi]
-			var occupied : Array = get_occupied_cells(gear_there.origin_cell,gear_there.data.size)
+			var occupied : Array = get_occupied_cells(gear_there.origin_cell, gear_there.data.get_footprint(gear_there.rot))
 			if gear_there.is_locked:
 				return
 			for i in occupied:
@@ -302,69 +268,36 @@ func setup_source() -> void:
 
 #changed the name
 func propagate_gear_motion() -> void:
-	var queue: Array = []
-	var visited: Array[Part] = []
-	
-	# start with Source
-	for source in check_source():
-		queue.append({
-			"gear": source,
-			"driver": null
-		})
-	
-	# processing till queue is empty
+	var queue: Array[Part] = check_source()
+	var visited: Array[Part] = queue.duplicate()
 	while not queue.is_empty():
-		var item = queue.pop_front()
-	
-		var current: Part = item["gear"]
-		var driver: Part = item["driver"]
+		var current: Part = queue.pop_front()
+		for contact in get_contacts(current):
+			var neighbor: Part = contact["gear"]
+			if visited.has(neighbor):
+				continue
+			visited.append(neighbor)
+			operating(current, neighbor, contact["my_cell"], contact["other_cell"])
+			queue.append(neighbor)
 
-		if visited.has(current):
-			continue
-
-		visited.append(current)
-	
-		# send the force from driver
-		if driver != null:
-			operating(driver, current)
-	
-		# find neighbors
-		var neighbors := get_neighbor_gears(current)
-	
-		for neighbor in neighbors:
-			
-	
-				queue.append({
-					"gear": neighbor,
-					"driver": current
-				})
-
-func is_gear_conflict(a : Part , b : Part) -> bool:
-	#Checking Direction of Rotation
+func is_gear_conflict(a : Part, b : Part, a_cell : Vector2i, b_cell : Vector2i) -> bool:
 	if a.is_cw == b.is_cw:
 		return true
-	#Checking the velocity
-	#Using N1T1 = N2T2
-	var a_velo : float = a.rotating_velocity * a.data.teeth
-	var b_velo : float = b.rotating_velocity * b.data.teeth
-	if not is_equal_approx(a_velo,b_velo):
-		return true
-	return false
+	return not is_equal_approx(
+		a.rotating_velocity * a.teeth_at(a_cell),
+		b.rotating_velocity * b.teeth_at(b_cell))
 
 #Check the whole grid
 func check_gears_conflict() -> void:
-	var all_unique_gear: Array[Part] = []
-	for gear in gears.values():
-		if not gear.is_source_connecting:
+	for part in get_unique_parts():
+		if not part.is_source_connecting:
 			continue
-		if not all_unique_gear.has(gear):
-			all_unique_gear.append(gear)
-	for i in all_unique_gear:
-		for j in get_neighbor_gears(i):
-			if is_gear_conflict(i, j):
+		for contact in get_contacts(part):
+			var other: Part = contact["gear"]
+			if is_gear_conflict(part, other, contact["my_cell"], contact["other_cell"]):
 				has_gear_conflict = true
-				i.is_conflicting = true
-				j.is_conflicting = true
+				part.is_conflicting = true
+				other.is_conflicting = true
 
 #helper
 func get_selected_gear_count() -> int:
@@ -412,6 +345,8 @@ func initialize_gear_system() -> void:
 	propagate_gear_motion()
 	check_gears_conflict()
 	check_level_completion()
+	for part in get_unique_parts():
+		part.queue_redraw()
 
 func _process(delta: float) -> void:
 	highlight_grid()
