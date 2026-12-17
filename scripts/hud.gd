@@ -12,6 +12,9 @@ const RED := Color("a8322a")
 const GREEN := Color("3f7a58")
 const PANEL_X := 832.0
 const PANEL_W := 424.0
+const SEPIA := Color("7a5c3a")
+const CARD := Color("fdf9ee")
+const BLUE := Color("2f6fd0")
 
 var board
 var level_text := ""
@@ -20,10 +23,14 @@ var tray_buttons : Dictionary = {}
 var remove_button : Button
 var rotate_button : Button
 var next_button : Button
+var serif : SystemFont # ฟอนต์หัวเรื่องแบบแบบแปลนวิกตอเรีย (ใช้ฟอนต์ในเครื่อง)
 
 func setup(p_board) -> void:
 	board = p_board
 	mouse_filter = Control.MOUSE_FILTER_IGNORE # ให้แตะทะลุไปถึงกระดานได้
+	serif = SystemFont.new()
+	serif.font_names = PackedStringArray(["Georgia", "Times New Roman", "DejaVu Serif", "serif"])
+	serif.font_weight = 700
 	theme = _make_theme()
 
 	var reset := _button(self, Rect2(976, 14, 130, 52), tr("Reset"))
@@ -32,24 +39,38 @@ func setup(p_board) -> void:
 	next_button.pressed.connect(func(): next_pressed.emit())
 
 	var tray := HBoxContainer.new()
-	tray.position = Vector2(24, 620)
-	tray.add_theme_constant_override("separation", 10)
+	tray.position = Vector2(24, 616)
+	tray.add_theme_constant_override("separation", 8)
 	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tray)
 	for data in [board.small, board.medium, board.big, board.compound, board.compound15, board.compound3]:
-		var button := _button(tray, Rect2(0, 0, 128, 80), "")
+		var button := _button(tray, Rect2(0, 0, 106, 92), "")
 		button.pressed.connect(func():
 			board.selected_data = data
 			board.remove_mode = false
 			board.inspected = null)
+		button.draw.connect(_draw_tray_card.bind(button, data))
 		tray_buttons[data] = button
-	remove_button = _button(tray, Rect2(0, 0, 128, 80), tr("Remove"))
+	remove_button = _button(tray, Rect2(0, 0, 106, 92), tr("Remove"))
 	remove_button.pressed.connect(func(): board.remove_mode = not board.remove_mode)
 	_set_icon(remove_button, "icon_remove")
 
-	rotate_button = _button(self, Rect2(PANEL_X + 268, 524, 140, 60), tr("Rotate"))
+	rotate_button = _button(self, Rect2(PANEL_X + 308, 510, 100, 48), tr("Rotate (R)"))
+	rotate_button.add_theme_font_size_override("font_size", 15)
 	rotate_button.pressed.connect(func(): board.selected_rot = (board.selected_rot + 1) % 4)
 	_set_icon(rotate_button, "icon_rotate")
+
+# การ์ดในถาด: รูปเฟือง + ชื่อสั้น + ป้ายจำนวนคงเหลือ
+func _draw_tray_card(button : Button, data : PartData) -> void:
+	var footprint := data.get_footprint(0)
+	var size_px := 46.0 / footprint.y if not data.is_compound else 36.0
+	var origin := Vector2(button.size.x / 2.0, 36) - Vector2(footprint) * size_px / 2.0
+	draw_piece(button, data, 0, origin, size_px, 1.0)
+	var label : String = "%d : %d" % [data.teeth_a, data.teeth_b] if data.is_compound else tr(["Small", "Medium", "Large"][data.size - 1])
+	button.draw_string(serif, Vector2(0, button.size.y - 10), label, HORIZONTAL_ALIGNMENT_CENTER, button.size.x, 16, INK)
+	var badge := Vector2(button.size.x - 14, 14)
+	button.draw_circle(badge, 12, INK)
+	button.draw_string(serif, badge + Vector2(-12, 5), str(board.remaining_gear_counts.get(data, 0)), HORIZONTAL_ALIGNMENT_CENTER, 24, 15, PAPER)
 
 func _button(parent : Node, rect : Rect2, label : String) -> Button:
 	var button := Button.new()
@@ -76,7 +97,7 @@ func _process(_delta : float) -> void:
 		var button : Button = tray_buttons[data]
 		var count : int = board.remaining_gear_counts.get(data, 0)
 		button.visible = board.remaining_gear_counts.has(data)
-		button.text = "%s\nx %d" % [piece_name(data), count]
+		button.queue_redraw()
 		_highlight(button, data == board.selected_data and not board.remove_mode)
 		button.modulate.a = 1.0 if count > 0 else 0.45
 	_highlight(remove_button, board.remove_mode)
@@ -86,21 +107,22 @@ func _process(_delta : float) -> void:
 
 func _highlight(button : Button, on : bool) -> void:
 	if on:
-		button.add_theme_stylebox_override("normal", _box(BRASS, 4))
-		button.add_theme_stylebox_override("hover", _box(BRASS, 4))
+		button.add_theme_stylebox_override("normal", _box(Color("ead59a"), 4))
+		button.add_theme_stylebox_override("hover", _box(Color("ead59a"), 4))
 	else:
 		button.remove_theme_stylebox_override("normal")
 		button.remove_theme_stylebox_override("hover")
 
 # ---------- ส่วนที่วาดเอง ----------
 func _draw() -> void:
-	_text(Vector2(24, 50), level_text, 30)
-	_draw_status()
+	_draw_header()
 	_draw_goals()
 	_draw_holding()
 	_draw_why()
 
-func _draw_status() -> void:
+func _draw_header() -> void:
+	_card(Rect2(24, 14, 200, 56), INK)
+	_text_center(Rect2(24, 14, 200, 56), level_text, 24, INK)
 	var message : String = tr("Drive every numbered target to its goal")
 	var color := INK
 	if board.has_gear_conflict:
@@ -109,82 +131,115 @@ func _draw_status() -> void:
 	elif board.is_level_completed:
 		message = tr("LEVEL COMPLETE!")
 		color = GREEN
-	_text(Vector2(230, 48), message, 24, color)
+	_text(Vector2(244, 49), message, 21, color, serif)
 
 func _draw_goals() -> void:
-	_text(Vector2(PANEL_X, 104), tr("GOALS"), 22)
+	_text(Vector2(PANEL_X, 104), tr("GOALS"), 22, INK, serif)
 	var source = board.check_source()
 	if not source.is_empty():
 		var s = source[0]
-		_text(Vector2(PANEL_X + 110, 104), "%s %s %s RPM" % [tr("Source:"), _dir_name(s.source_initial_is_cw), _num(s.source_initial_velocity)], 18)
+		var info := "%s  %s %s RPM" % [tr("Source:"), _dir_name(s.source_initial_is_cw), _num(s.source_initial_velocity)]
+		draw_string(serif, Vector2(PANEL_X, 104), info, HORIZONTAL_ALIGNMENT_RIGHT, PANEL_W, 16, SEPIA)
+	draw_line(Vector2(PANEL_X, 112), Vector2(PANEL_X + PANEL_W, 112), SEPIA, 1.0)
 
-	var y := 118.0
-	var number := 1
 	var targets = board.get_objective_parts()
-	var h := 66.0 if targets.size() > 3 else 86.0 # เป้าหมายเยอะ ใช้การ์ดเตี้ยลง
-	var top := h * 0.39
-	var bottom := h * 0.82
+	if targets.is_empty():
+		return
+	# แบ่งความสูงให้พอดีทุกใบ ไม่ล้นไปทับการ์ดล่าง
+	var gap := 8.0
+	var h := minf(84.0, (344.0 - gap * (targets.size() - 1)) / targets.size())
+	var y := 120.0
+	var number := 1
 	for target in targets:
-		var want = target.objective_data
-		var connected : bool = target.is_source_connecting and not board.has_gear_conflict
-		var dir_ok : bool = connected and target.is_cw == want.obj_req_is_cw
-		var speed_ok : bool = connected and absf(target.rotating_velocity - want.obj_req_velocity) <= want.obj_tolerance
-		var done := dir_ok and speed_ok
-		_card(Rect2(PANEL_X, y, PANEL_W, h), GREEN if done else INK, 4 if done else 2)
-		draw_circle(Vector2(PANEL_X + 30, y + h / 2.0), 18, INK)
-		_text(Vector2(PANEL_X + 24, y + h / 2.0 + 8), str(number), 22, PAPER)
-		_text(Vector2(PANEL_X + 62, y + top), tr("Need"), 18)
-		_draw_direction(Vector2(PANEL_X + 138, y + top - 7), 12, want.obj_req_is_cw, INK)
-		_text(Vector2(PANEL_X + 162, y + top), "%s  %s RPM" % [_dir_name(want.obj_req_is_cw), _num(want.obj_req_velocity)], 20)
-		_text(Vector2(PANEL_X + 62, y + bottom), tr("Now"), 18)
-		if connected:
-			_draw_direction(Vector2(PANEL_X + 138, y + bottom - 7), 12, target.is_cw, GREEN if dir_ok else RED)
-			_text(Vector2(PANEL_X + 162, y + bottom), _dir_name(target.is_cw), 20, GREEN if dir_ok else RED)
-			_text(Vector2(PANEL_X + 268, y + bottom), "%s RPM" % _num(target.rotating_velocity), 20, GREEN if speed_ok else RED)
-		else:
-			_text(Vector2(PANEL_X + 162, y + bottom), tr("stopped"), 20, Color(INK, 0.6))
-		if done:
-			_text(Vector2(PANEL_X + 368, y + top), tr("OK"), 22, GREEN)
-		y += h + 5.0 if h < 86.0 else 94.0
+		_draw_goal(Rect2(PANEL_X, y, PANEL_W, h), number, target)
+		y += h + gap
 		number += 1
 
-func _draw_holding() -> void:
-	var rect := Rect2(PANEL_X, 408, PANEL_W, 192)
-	_card(rect, INK, 2)
-	if board.remove_mode:
-		_text(rect.position + Vector2(16, 32), tr("REMOVE MODE"), 22, RED)
-		_text(rect.position + Vector2(16, 68), tr("Tap a gear to take it back"), 18)
-		return
-	var data : PartData = board.selected_data
-	_text(rect.position + Vector2(16, 32), tr("HOLDING"), 18)
-	_text(rect.position + Vector2(120, 32), piece_name(data), 22)
+# หนึ่งเป้าหมาย = หนึ่งแถว: เลข | ต้องการ | ตอนนี้ | ตราประทับ
+func _draw_goal(rect : Rect2, number : int, target) -> void:
+	var want = target.objective_data
+	var connected : bool = target.is_source_connecting and not board.has_gear_conflict
+	var dir_ok : bool = connected and target.is_cw == want.obj_req_is_cw
+	var speed_ok : bool = connected and absf(target.rotating_velocity - want.obj_req_velocity) <= want.obj_tolerance
+	var done := dir_ok and speed_ok
+	_card(rect, GREEN if done else (RED if connected else INK))
+	var mid := rect.position.y + rect.size.y / 2.0
+	var x := rect.position.x
+	draw_circle(Vector2(x + 34, mid), 18, BRASS)
+	draw_circle(Vector2(x + 34, mid), 15, INK)
+	_text_center(Rect2(x + 16, mid - 18, 36, 36), str(number), 19, PAPER)
 
+	_text(Vector2(x + 66, mid - 12), tr("Need"), 13, SEPIA)
+	_draw_reading(Vector2(x + 66, mid + 16), want.obj_req_is_cw, want.obj_req_velocity, INK, INK)
+
+	draw_line(Vector2(x + 216, rect.position.y + 12), Vector2(x + 216, rect.end.y - 12), Color(SEPIA, 0.5), 1.0)
+	_text(Vector2(x + 230, mid - 12), tr("Now"), 13, SEPIA)
+	if connected:
+		_draw_reading(Vector2(x + 230, mid + 16), target.is_cw, target.rotating_velocity,
+			GREEN if dir_ok else RED, GREEN if speed_ok else RED)
+	else:
+		_text(Vector2(x + 230, mid + 15), tr("stopped"), 17, Color(INK, 0.55), serif)
+
+	# ตราประทับ: ถูก = เครื่องหมายถูก, ผิด = กากบาท, ยังไม่มีแรง = ขีด
+	var c := Vector2(x + rect.size.x - 30, mid)
+	var color := GREEN if done else (RED if connected else Color(SEPIA, 0.6))
+	draw_arc(c, 14, 0, TAU, 32, color, 2.0, true)
+	if done:
+		draw_polyline(PackedVector2Array([c + Vector2(-7, 0), c + Vector2(-2, 6), c + Vector2(8, -6)]), color, 3.0, true)
+	elif connected:
+		draw_line(c + Vector2(-5, -5), c + Vector2(5, 5), color, 3.0, true)
+		draw_line(c + Vector2(-5, 5), c + Vector2(5, -5), color, 3.0, true)
+	else:
+		draw_line(c + Vector2(-6, 0), c + Vector2(6, 0), color, 3.0, true)
+
+# ลูกศรทิศ + ความเร็ว + CW/CCW
+func _draw_reading(pos : Vector2, cw : bool, speed : float, dir_color : Color, speed_color : Color) -> void:
+	_draw_direction(pos + Vector2(11, -8), 10, cw, dir_color)
+	var value := _num(speed)
+	_text(pos + Vector2(32, 0), value, 24, speed_color, serif)
+	var w := serif.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	_text(pos + Vector2(38 + w, 0), _dir_name(cw), 14, dir_color)
+
+func _draw_holding() -> void:
+	var rect := Rect2(PANEL_X, 472, PANEL_W, 124)
+	var x := rect.position.x
+	var y := rect.position.y
+	if board.remove_mode:
+		_card(rect, RED)
+		_text_center(Rect2(x, y + 26, PANEL_W, 36), tr("REMOVE MODE"), 24, RED)
+		_text_center(Rect2(x, y + 68, PANEL_W, 30), tr("Tap a gear to take it back"), 16, INK)
+		return
+	_card(rect, INK)
+	var data : PartData = board.selected_data
 	# ภาพตัวอย่าง: หันตามทิศที่จะวางจริง
 	var rot : int = board.selected_rot
 	var footprint := data.get_footprint(rot)
-	var size_px := minf(56.0, 128.0 / maxi(footprint.x, footprint.y))
-	var origin := rect.position + Vector2(84, 116) - Vector2(footprint) * size_px / 2.0
+	var size_px := minf(48.0, 96.0 / maxi(footprint.x, footprint.y))
+	var origin := Vector2(x + 64, y + 62) - Vector2(footprint) * size_px / 2.0
 	draw_piece(self, data, rot, origin, size_px, 1.0)
 
-	var x := rect.position.x + 172
+	var tx := x + 132
+	_text(Vector2(tx, y + 28), tr("HOLDING"), 12, SEPIA)
+	_text(Vector2(tx, y + 54), piece_name(data), 20, INK, serif)
 	if data.is_compound:
 		var big := maxi(data.teeth_a, data.teeth_b)
 		var small := mini(data.teeth_a, data.teeth_b)
-		_text(Vector2(x, 468), "%s %d, %s %d:  x%s" % [tr("in"), big, tr("out"), small, _num(float(small) / big)], 18)
-		_text(Vector2(x, 496), "%s %d, %s %d:  x%s" % [tr("in"), small, tr("out"), big, _num(float(big) / small)], 18)
+		_text(Vector2(tx, y + 84), "%s %d > %s %d  =  x%s" % [tr("in"), big, tr("out"), small, _num(float(small) / big)], 15)
+		_text(Vector2(tx, y + 106), "%s %d > %s %d  =  x%s" % [tr("in"), small, tr("out"), big, _num(float(big) / small)], 15)
 	else:
-		_text(Vector2(x, 468), "%d %s" % [data.teeth, tr("teeth")], 18)
-		_text(Vector2(x, 496), "%d x %d %s" % [data.size, data.size, tr("cells")], 18)
+		_text(Vector2(tx, y + 84), "%d %s" % [data.teeth, tr("teeth")], 15)
+		_text(Vector2(tx, y + 106), "%d x %d %s" % [data.size, data.size, tr("cells")], 15)
 
 # การ์ด "ทำไม": อธิบายความเร็วและทิศของชิ้นที่แตะ
 func _draw_why() -> void:
-	var rect := Rect2(856, 608, 400, 106)
-	_card(rect, Color("2f6fd0"), 2)
+	var rect := Rect2(PANEL_X, 604, PANEL_W, 108)
+	var accent := RED if board.has_gear_conflict else BLUE
+	_card(rect, accent)
 	var lines : Array = why_lines()
-	var y := rect.position.y + 22
-	for i in lines.size():
-		_text(Vector2(rect.position.x + 12, y), lines[i], 17 if i == 0 else 15, RED if board.has_gear_conflict else INK)
-		y += 24
+	draw_rect(Rect2(rect.position + Vector2(6, 6), Vector2(rect.size.x - 12, 24)), Color(accent, 0.14))
+	_text(rect.position + Vector2(16, 24), lines[0], 16, accent, serif)
+	for i in range(1, lines.size()):
+		_text(rect.position + Vector2(16, 28 + i * 22), lines[i], 14)
 
 func why_lines() -> Array:
 	if board.has_gear_conflict and board.jam_pair.size() == 2:
@@ -254,27 +309,41 @@ func _dir_name(cw : bool) -> String:
 func _num(value : float) -> String:
 	return str(snappedf(value, 0.01)).trim_suffix(".0")
 
-func _text(pos : Vector2, value : String, size_px : int, color : Color = INK) -> void:
-	draw_string(ThemeDB.fallback_font, pos, value, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, color)
+func _text(pos : Vector2, value : String, size_px : int, color : Color = INK, font : Font = null) -> void:
+	draw_string(font if font else ThemeDB.fallback_font, pos, value, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, color)
 
-func _card(rect : Rect2, border : Color, width : int) -> void:
-	draw_rect(rect, PAPER)
-	draw_rect(rect, border, false, width)
+func _text_center(rect : Rect2, value : String, size_px : int, color : Color) -> void:
+	var baseline := rect.position.y + (rect.size.y + serif.get_ascent(size_px) - serif.get_descent(size_px)) / 2.0
+	draw_string(serif, Vector2(rect.position.x, baseline), value, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, size_px, color)
+
+# กรอบแบบแบบแปลน: เงา, เส้นคู่, หมุดทองเหลืองสี่มุม
+func _card(rect : Rect2, border : Color) -> void:
+	draw_rect(Rect2(rect.position + Vector2(3, 3), rect.size), Color(SEPIA, 0.18))
+	draw_rect(rect, CARD)
+	draw_rect(rect, border, false, 2.0)
+	draw_rect(rect.grow(-5), Color(border, 0.35), false, 1.0)
+	for corner in [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]:
+		var inward : Vector2 = (rect.get_center() - corner).sign() * 5.0
+		draw_circle(corner + inward, 3.0, BRASS)
 
 func _box(fill : Color, border : int) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.border_color = INK
 	box.set_border_width_all(border)
-	box.set_corner_radius_all(6)
+	box.set_corner_radius_all(3)
+	box.shadow_color = Color(SEPIA, 0.18)
+	box.shadow_size = 1
+	box.shadow_offset = Vector2(3, 3)
 	return box
 
 func _make_theme() -> Theme:
 	var t := Theme.new()
 	for state in ["normal", "hover", "disabled"]:
-		t.set_stylebox(state, "Button", _box(PAPER, 2))
+		t.set_stylebox(state, "Button", _box(CARD, 2))
 	t.set_stylebox("pressed", "Button", _box(BRASS, 3))
 	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		t.set_color(key, "Button", INK)
 	t.set_font_size("font_size", "Button", 18)
+	t.set_font("font", "Button", serif)
 	return t

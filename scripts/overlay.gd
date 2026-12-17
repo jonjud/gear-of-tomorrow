@@ -3,6 +3,7 @@ extends Node2D
 
 const INK := Color("1f3a5f")
 const PAPER := Color("fbf5e6")
+const BRASS := Color("e0b84f")
 const BLUE := Color("2f6fd0")
 const RED := Color("a8322a")
 
@@ -12,6 +13,9 @@ func _process(_delta : float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	var seen = board.inspected
+	if is_instance_valid(seen) and not board.has_gear_conflict and is_instance_valid(seen.driver):
+		_link(seen.driver, seen) # วาดก่อน ป้ายความเร็วจะได้ทับเส้น ไม่ถูกเส้นบัง
 	var cell : float = board.cell
 	for part in board.get_unique_parts():
 		if not part.is_source_connecting:
@@ -25,20 +29,44 @@ func _draw() -> void:
 		for spot in spots:
 			_tag(spot + Vector2(0, -10), part)
 
-	var seen = board.inspected
 	if is_instance_valid(seen) and not board.has_gear_conflict:
 		_ring(seen, BLUE)
-		if is_instance_valid(seen.driver):
-			var a := _center(seen.driver)
-			var b := _center(seen)
-			var dir := (b - a).normalized()
-			draw_line(a, b - dir * 18, BLUE, 4.0)
-			draw_colored_polygon(PackedVector2Array([b - dir * 8, b - dir * 22 + dir.orthogonal() * 8, b - dir * 22 - dir.orthogonal() * 8]), BLUE)
 	for part in board.jam_pair:
 		if is_instance_valid(part):
 			_ring(part, RED)
 
-func _center(part) -> Vector2:
+# เส้นโยงแบบแบบแปลน: เส้นประทองเหลืองขอบหมึก ไหลจากเฟืองขับไปเฟืองตาม
+func _link(from_part, to_part) -> void:
+	for contact in board.get_contacts(to_part):
+		if contact["gear"] != from_part:
+			continue
+		var a := _axle(from_part, contact["other_cell"])
+		var b := _axle(to_part, contact["my_cell"])
+		var dir := (b - a).normalized()
+		var start := a + dir * 15.0 # เว้นตัวเลขฟันตรงกลาง
+		var tip := b - dir * 14.0
+		var neck := tip - dir * 11.0
+		var side := dir.orthogonal()
+		draw_line(start, neck, PAPER, 7.0, true)
+		draw_line(start, neck, INK, 5.0, true)
+		var length := start.distance_to(neck)
+		var d := fmod(Time.get_ticks_msec() / 60.0, 12.0) - 12.0
+		while d < length:
+			if d + 7.0 > 0.0:
+				draw_line(start + dir * maxf(d, 0.0), start + dir * minf(d + 7.0, length), BRASS, 2.5, true)
+			d += 12.0
+		var head := PackedVector2Array([tip, neck + side * 7.0, neck + dir * 3.0, neck - side * 7.0])
+		draw_colored_polygon(head, BRASS)
+		head.append(tip)
+		draw_polyline(head, INK, 1.5, true)
+		draw_circle(start, 5.0, INK)
+		draw_circle(start, 2.5, BRASS)
+		return
+
+# จุดแกนของเฟืองฝั่งที่แตะกัน (เฟืองประกอบมีสองแกน)
+func _axle(part, touch_cell : Vector2i) -> Vector2:
+	if part.data.is_compound:
+		return (Vector2(touch_cell) + Vector2(0.5, 0.5)) * board.cell
 	return (Vector2(part.origin_cell) + Vector2(part.data.get_footprint(part.rot)) / 2.0) * board.cell
 
 func _ring(part, color : Color) -> void:
