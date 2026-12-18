@@ -20,6 +20,11 @@ var levels: Array[LevelData] = [
 	preload("res://resources/level/level_13.tres"),
 ]
 
+var sandbox := false
+const SPEEDS := [2.0, 3.0, 4.0, 6.0, 9.0, 12.0, 18.0, 24.0, 36.0]
+var sandbox_speed := 5
+var sandbox_cw := true
+
 func _ready() -> void:
 	board.position = Vector2(32, 88)
 	var layer := CanvasLayer.new()
@@ -39,22 +44,37 @@ func _ready() -> void:
 		var thai := TranslationServer.get_locale().begins_with("th")
 		TranslationServer.set_locale("en" if thai else "th")
 		load_current())
+	hud.sandbox_pressed.connect(func():
+		sandbox = not sandbox
+		load_current())
+	hud.speed_pressed.connect(func():
+		sandbox_speed = (sandbox_speed + 1) % SPEEDS.size()
+		load_current())
+	hud.direction_pressed.connect(func():
+		sandbox_cw = not sandbox_cw
+		load_current())
 
 func load_current() -> void:
-	board.load_level(levels[level_index])
+	var level : LevelData = make_sandbox() if sandbox else levels[level_index]
+	board.load_level(level)
 	board.remove_mode = false
 	board.selected_rot = 0
-	board.selected_data = levels[level_index].gear_limits[0].gear_part # ถือชิ้นแรกของด่าน
+	board.selected_data = level.gear_limits[0].gear_part # ถือชิ้นแรกของด่าน
 	hud.level_text = "%s %d / %d" % [tr("LEVEL"), level_index + 1, levels.size()]
 	hud.has_next = level_index < levels.size() - 1
 	hud.run_text = "" 
-	var best := Score.load_best(String(levels[level_index].level_key))
+	var best := Score.load_best(String(level.level_key))
 	if best == Vector2i.ZERO: 
 		hud.best_text = ""
 	else:
 		hud.best_text = tr("Best %d p. / %d slots") % [best.x, best.y]
+	if sandbox:
+		hud.level_text = tr("SANDBOX")
+		hud.has_next = false
 
 func _on_level_completed() ->void:
+	if sandbox:
+		return
 	var key := String(levels[level_index].level_key)
 	if key.is_empty():
 		push_warning("This level has no level_key")
@@ -70,3 +90,23 @@ func _on_level_completed() ->void:
 	var best := Score.load_best(key)
 	hud.run_text = tr("This round %d p. / %d slots") % [pieces, area]
 	hud.best_text = tr("Best %d p. / %d slots") % [best.x, best.y]
+
+func make_sandbox() -> LevelData:
+	var level := LevelData.new()
+	var source := SourceData.new()
+	source.s_part = board.small
+	source.s_placed_cell = Vector2i(1, 3)
+	source.s_is_cw = true
+	level.source_data.append(source)
+	var target := ObjectiveData.new()
+	target.obj_part = board.small
+	target.obj_placed_cell = Vector2i(10, 3)
+	target.obj_req_is_cw = sandbox_cw
+	target.obj_req_velocity = SPEEDS[sandbox_speed]
+	level.objective_data.append(target)
+	for data in [board.small, board.medium, board.big, board.compound, board.compound15, board.compound3]:
+		var limit := GearLimitData.new()
+		limit.gear_part = data
+		limit.gear_amount = 99
+		level.gear_limits.append(limit)
+	return level

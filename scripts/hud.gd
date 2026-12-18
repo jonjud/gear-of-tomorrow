@@ -6,6 +6,9 @@ signal reset_pressed
 signal next_pressed
 signal language_pressed
 signal journal_pressed
+signal sandbox_pressed
+signal speed_pressed
+signal direction_pressed
 
 const INK := Color("1f3a5f")
 const PAPER := Color("fbf5e6")
@@ -28,6 +31,7 @@ var next_button : Button
 var serif : Font
 var run_text := ""
 var best_text := ""
+var sandbox_buttons : Array[Button] = []
 
 func setup(p_board) -> void:
 	board = p_board
@@ -35,12 +39,19 @@ func setup(p_board) -> void:
 	serif = preload("res://assets/fonts/Trirong-Bold.ttf")
 	ThemeDB.fallback_font = preload("res://assets/fonts/Trirong-Regular.ttf")
 	theme = _make_theme()
-
+	var toggle := _button(self, Rect2(838, 14, 126, 52), "Sandbox")
+	toggle.pressed.connect(func(): sandbox_pressed.emit())
+	var speed := _button(self, Rect2(PANEL_X, 230, 200, 56), "Target RPM +")
+	speed.pressed.connect(func(): speed_pressed.emit())
+	var direction := _button(self, Rect2(PANEL_X + 224, 230, 200, 56), "Target direction")
+	direction.pressed.connect(func(): direction_pressed.emit())
+	sandbox_buttons = [speed, direction]
+	
 	var reset := _button(self, Rect2(976, 14, 130, 52), "Reset")
 	reset.pressed.connect(func(): reset_pressed.emit())
 	next_button = _button(self, Rect2(1118, 14, 138, 52), "Next >")
 	next_button.pressed.connect(func(): next_pressed.emit())
-
+	
 	var tray := HBoxContainer.new()
 	tray.position = Vector2(24, 616)
 	tray.add_theme_constant_override("separation", 8)
@@ -101,6 +112,8 @@ func piece_name(data : PartData) -> String:
 	return "%s (%d)" % [tr(["Small", "Medium", "Large"][data.size - 1]), data.teeth]
 
 func _process(_delta : float) -> void:
+	for button in sandbox_buttons:
+		button.visible = level_text == tr("SANDBOX")
 	for data in tray_buttons:
 		var button : Button = tray_buttons[data]
 		var count : int = board.remaining_gear_counts.get(data, 0)
