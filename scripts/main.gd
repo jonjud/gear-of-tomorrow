@@ -4,6 +4,7 @@ extends Node2D
 var hud := Hud.new()
 var level_index := 0
 var journal : Panel = Journal.new()
+var audio := Audio.new()
 var levels: Array[LevelData] = [
 	preload("res://resources/level/level_1.tres"),
 	preload("res://resources/level/level_2.tres"),
@@ -39,6 +40,11 @@ func _ready() -> void:
 		load_current())
 	load_current()
 	board.level_completed.connect(_on_level_completed)
+	add_child(audio)
+	board.part_placed.connect(audio.play_sfx.bind("place"))
+	board.part_removed.connect(audio.play_sfx.bind("remove"))
+	board.jam_started.connect(audio.play_sfx.bind("jam"))
+	board.level_completed.connect(audio.play_sfx.bind("complete"))
 	hud.language_pressed.connect(func():
 		var thai := TranslationServer.get_locale().begins_with("th")
 		TranslationServer.set_locale("en" if thai else "th")
@@ -73,6 +79,7 @@ func load_current() -> void:
 	board.selected_data = level.gear_limits[0].gear_part # ถือชิ้นแรกของด่าน
 	hud.level_text = "%s %d / %d" % [tr("LEVEL"), level_index + 1, levels.size()]
 	hud.has_next = level_index < levels.size() - 1
+	hud.hint_text = "HINT_%d" % (level_index + 1) if level_index < 8 else "HINT_GENERIC"
 	hud.run_text = "" 
 	var best := Score.load_best(String(level.level_key))
 	if best == Vector2i.ZERO: 
@@ -81,6 +88,7 @@ func load_current() -> void:
 		hud.best_text = tr("Best %d p. / %d slots") % [best.x, best.y]
 	if sandbox:
 		hud.level_text = tr("SANDBOX")
+		hud.hint_text = "HINT_SANDBOX"
 		hud.has_next = false
 
 func _on_level_completed() ->void:

@@ -23,6 +23,7 @@ const BLUE := Color("2f6fd0")
 
 var board
 var level_text := ""
+var hint_text := "" # คำใบ้รายด่านในการ์ด TIP
 var has_next := false
 var tray_buttons : Dictionary = {}
 var remove_button : Button
@@ -69,7 +70,7 @@ func setup(p_board) -> void:
 	remove_button.pressed.connect(func(): board.remove_mode = not board.remove_mode)
 	_set_icon(remove_button, "icon_remove")
 
-	rotate_button = _button(self, Rect2(PANEL_X + 308, 510, 100, 48), "Rotate (R)")
+	rotate_button = _button(self, Rect2(PANEL_X + 308, 484, 100, 48), "Rotate (R)")
 	rotate_button.add_theme_font_size_override("font_size", 15)
 	rotate_button.pressed.connect(func(): board.selected_rot = (board.selected_rot + 1) % 4)
 	_set_icon(rotate_button, "icon_rotate")
@@ -138,6 +139,7 @@ func _highlight(button : Button, on : bool) -> void:
 func _draw() -> void:
 	_draw_header()
 	_draw_goals()
+	_draw_tip()
 	_draw_holding()
 	_draw_why()
 
@@ -225,6 +227,20 @@ func _draw_reading(pos : Vector2, cw : bool, speed : float, dir_color : Color, s
 	var w := serif.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	_text(pos + Vector2(38 + w, 0), _dir_name(cw), 14, dir_color)
 
+# การ์ดวิธีเล่น: คำใบ้ของด่าน + ปุ่มควบคุม (แสดงเมื่อมีที่ว่าง คือด่านที่มีเป้าหมายไม่เกิน 2)
+func _draw_tip() -> void:
+	if board.get_objective_parts().size() > 2 or hint_text.is_empty():
+		return
+	var rect := Rect2(PANEL_X, 336, PANEL_W, 128)
+	_card(rect, SEPIA)
+	_text(rect.position + Vector2(16, 26), tr("TIP"), 16, SEPIA, serif)
+	draw_line(rect.position + Vector2(16, 34), rect.position + Vector2(PANEL_W - 16, 34), Color(SEPIA, 0.4), 1.0)
+	draw_line(rect.position + Vector2(16, 96), rect.position + Vector2(PANEL_W - 16, 96), Color(SEPIA, 0.25), 1.0)
+	draw_multiline_string(ThemeDB.fallback_font, rect.position + Vector2(16, 58), tr(hint_text),
+		HORIZONTAL_ALIGNMENT_LEFT, PANEL_W - 32, 15, 2, INK)
+	draw_multiline_string(ThemeDB.fallback_font, rect.position + Vector2(16, 114), tr("Left-click: place   Right-click: remove   R: rotate   M: sound"),
+		HORIZONTAL_ALIGNMENT_LEFT, PANEL_W - 32, 13, 1, SEPIA)
+
 func _draw_holding() -> void:
 	var rect := Rect2(PANEL_X, 472, PANEL_W, 124)
 	var x := rect.position.x
@@ -249,8 +265,10 @@ func _draw_holding() -> void:
 	if data.is_compound:
 		var big := maxi(data.teeth_a, data.teeth_b)
 		var small := mini(data.teeth_a, data.teeth_b)
-		_text(Vector2(tx, y + 84), "%s %d > %s %d  =  x%s" % [tr("in"), big, tr("out"), small, _num(float(small) / big)], 15)
-		_text(Vector2(tx, y + 106), "%s %d > %s %d  =  x%s" % [tr("in"), small, tr("out"), big, _num(float(big) / small)], 15)
+		# บอกผลเป็นคำ "ช้าลง/เร็วขึ้น" ผู้เล่นไม่ต้องตีความ in/out เอง
+		for line in [[big, float(small) / big], [small, float(big) / small]]:
+			var key := "Feed the %d side: speed x%s (slower)" if line[1] < 1.0 else "Feed the %d side: speed x%s (faster)"
+			_text(Vector2(tx, y + (84 if line == [big, float(small) / big] else 106)), tr(key) % [line[0], _num(line[1])], 15)
 	else:
 		_text(Vector2(tx, y + 84), "%d %s" % [data.teeth, tr("teeth")], 15)
 		_text(Vector2(tx, y + 106), "%d x %d %s" % [data.size, data.size, tr("cells")], 15)

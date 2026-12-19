@@ -17,6 +17,9 @@ func _draw() -> void:
 		_link(seen.driver, seen) 
 	var cell : float = board.cell
 	for part in board.get_unique_parts():
+		if part.is_source:
+			_source_label(part)
+	for part in board.get_unique_parts():
 		if not part.is_source_connecting:
 			continue
 		var footprint : Vector2i = part.data.get_footprint(part.rot)
@@ -90,3 +93,18 @@ func _tag(center : Vector2, part) -> void:
 	draw_colored_polygon(PackedVector2Array([tip + forward * 4, tip + forward.orthogonal() * 3.5, tip - forward.orthogonal() * 3.5]), color)
 	var rpm := str(snappedf(part.rotating_velocity, 0.01)).trim_suffix(".0")
 	draw_string(ThemeDB.fallback_font, rect.position + Vector2(18, 14), rpm, HORIZONTAL_ALIGNMENT_CENTER, 33, 13, color)
+
+# ป้ายทองเหลืองเขียนว่า SOURCE เหนือเฟืองต้นทาง (ถ้าชิดขอบบนให้ย้ายไปไว้ใต้เฟือง)
+func _source_label(part) -> void:
+	var cell : float = board.cell
+	var footprint : Vector2i = part.data.get_footprint(part.rot)
+	var text : String = tr("SOURCE")
+	var font := ThemeDB.fallback_font
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 12
+	var top := Vector2(part.origin_cell) * cell
+	var cx := top.x + footprint.x * cell / 2.0
+	var y := top.y - 15 if part.origin_cell.y > 0 else top.y + footprint.y * cell + 3
+	var rect := Rect2(cx - w / 2.0, y, w, 14)
+	draw_rect(rect, BRASS)
+	draw_rect(rect, INK, false, 1.5)
+	draw_string(font, Vector2(rect.position.x, y + 11), text, HORIZONTAL_ALIGNMENT_CENTER, w, 11, INK)

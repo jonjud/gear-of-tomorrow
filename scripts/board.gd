@@ -41,6 +41,9 @@ enum ObjectiveStatus {
 }
 
 signal level_completed
+signal part_placed
+signal part_removed
+signal jam_started # เฟืองเพิ่งเปลี่ยนจากหมุนได้เป็นติดขัด
 
 # กรอบแบบแปลน (พิกัดในบอร์ด) ใหญ่กว่ากริด เพื่อไม่ให้ช่องกับเฟืองทับเส้นขอบและหมุดมุม
 var frame_rect := Rect2()
@@ -150,6 +153,7 @@ func try_place(c: Vector2i, data: PartData) -> void:
 	inspected = create_part(c, data, selected_rot)
 	remaining_gear_counts[data] -= 1
 	initialize_gear_system()
+	part_placed.emit()
 
 func create_source(source_data : SourceData) -> Part:
 	var p : Part = create_part(source_data.s_placed_cell,source_data.s_part)
@@ -310,6 +314,7 @@ func try_remove(c : Vector2i) -> void:
 		inspected = null
 	part.queue_free()
 	initialize_gear_system()
+	part_removed.emit()
 
 # ติดขัดที่ไหนก็ตาม ทั้งขบวนที่ต่อกับต้นทางล็อกหมด
 func lock_jammed_train() -> void:
@@ -418,6 +423,7 @@ func count_score() -> void:
 
 
 func initialize_gear_system() -> void:
+	var was_jammed := has_gear_conflict
 	jam_pair = []
 	has_gear_conflict = false
 	reset_all()
@@ -426,6 +432,8 @@ func initialize_gear_system() -> void:
 	check_gears_conflict()
 	lock_jammed_train()
 	check_level_completion()
+	if has_gear_conflict and not was_jammed:
+		jam_started.emit()
 	for part in get_unique_parts():
 		part.queue_redraw()
 
