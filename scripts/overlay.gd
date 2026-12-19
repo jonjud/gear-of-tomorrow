@@ -73,12 +73,12 @@ func _ring(part, color : Color) -> void:
 	draw_rect(area.grow(-1), color, false, 4.0)
 
 func _tag(center : Vector2, part) -> void:
-	var rect := Rect2(center - Vector2(29, 9), Vector2(58, 18))
+	var rect := Rect2(center - Vector2(26, 9), Vector2(52, 18))
 	var color := RED if part.is_conflicting else INK
 	draw_rect(rect, PAPER)
 	draw_rect(rect, color, false, 1.5)
 	if part.is_conflicting:
-		draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, 14), tr("JAM"), HORIZONTAL_ALIGNMENT_CENTER, 58, 13, color)
+		draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, 14), tr("JAM"), HORIZONTAL_ALIGNMENT_CENTER, 52, 13, color)
 		return
 	# ลูกศรโค้งบอกทิศ
 	var c := rect.position + Vector2(10, 9)
@@ -89,4 +89,4 @@ func _tag(center : Vector2, part) -> void:
 	var forward := Vector2.from_angle(end + PI / 2.0 * signf(sweep))
 	draw_colored_polygon(PackedVector2Array([tip + forward * 4, tip + forward.orthogonal() * 3.5, tip - forward.orthogonal() * 3.5]), color)
 	var rpm := str(snappedf(part.rotating_velocity, 0.01)).trim_suffix(".0")
-	draw_string(ThemeDB.fallback_font, rect.position + Vector2(19, 14), rpm, HORIZONTAL_ALIGNMENT_CENTER, 37, 13, color)
+	draw_string(ThemeDB.fallback_font, rect.position + Vector2(18, 14), rpm, HORIZONTAL_ALIGNMENT_CENTER, 33, 13, color)

@@ -42,6 +42,9 @@ enum ObjectiveStatus {
 
 signal level_completed
 
+# กรอบแบบแปลน (พิกัดในบอร์ด) ใหญ่กว่ากริด เพื่อไม่ให้ช่องกับเฟืองทับเส้นขอบและหมุดมุม
+var frame_rect := Rect2()
+
 func _ready() -> void:
 	var overlay := preload("res://scripts/overlay.gd").new()
 	overlay.board = self
@@ -53,7 +56,7 @@ func _ready() -> void:
 func _draw() -> void:
 	var paper := Art.get_texture("background")
 	if paper:
-		draw_texture_rect(paper, Rect2(0, 0, columns * cell, rows * cell), false)
+		draw_texture_rect(paper, frame_rect if frame_rect.size != Vector2.ZERO else Rect2(0, 0, columns * cell, rows * cell), false)
 	#draw a vertical line
 	for c in range(columns + 1):
 		draw_line(Vector2(c * cell,0),Vector2(c*cell,cell * rows),Color("1f3a5f", 0.25))

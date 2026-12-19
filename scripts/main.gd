@@ -26,7 +26,6 @@ var sandbox_speed := 5
 var sandbox_cw := true
 
 func _ready() -> void:
-	board.position = Vector2(32, 88)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -54,8 +53,20 @@ func _ready() -> void:
 		sandbox_cw = not sandbox_cw
 		load_current())
 
+# กรอบแบบแปลนอยู่ที่เดิม กริดอยู่ข้างในและเว้นขอบ 32px (พ้นเส้นคู่และหมุดมุม)
+const FRAME := Rect2(32, 88, 768, 512)
+const FRAME_MARGIN := 32.0
+
+func fit_board(grid : Vector2i) -> void:
+	var inner := FRAME.grow(-FRAME_MARGIN)
+	# ย่อช่องเฉพาะด่านที่กริดใหญ่เกินกรอบ ด่านเล็กคงขนาด 64
+	board.cell = mini(64, floori(minf(inner.size.x / grid.x, inner.size.y / grid.y)))
+	board.position = (inner.position + (inner.size - Vector2(grid * board.cell)) / 2.0).round()
+	board.frame_rect = Rect2(FRAME.position - board.position, FRAME.size)
+
 func load_current() -> void:
 	var level : LevelData = make_sandbox() if sandbox else levels[level_index]
+	fit_board(level.grid_size) # ใช้ขนาดกริดของด่านที่โหลดจริง รวมถึง sandbox
 	board.load_level(level)
 	board.remove_mode = false
 	board.selected_rot = 0

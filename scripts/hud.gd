@@ -54,18 +54,18 @@ func setup(p_board) -> void:
 	
 	var tray := HBoxContainer.new()
 	tray.position = Vector2(24, 616)
-	tray.add_theme_constant_override("separation", 8)
+	tray.add_theme_constant_override("separation", 6) # 7 ปุ่ม (sandbox) ต้องจบก่อน x=720 ที่ปุ่มภาษา
 	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tray)
 	for data in [board.small, board.medium, board.big, board.compound, board.compound15, board.compound3]:
-		var button := _button(tray, Rect2(0, 0, 106, 92), "")
+		var button := _button(tray, Rect2(0, 0, 92, 92), "")
 		button.pressed.connect(func():
 			board.selected_data = data
 			board.remove_mode = false
 			board.inspected = null)
 		button.draw.connect(_draw_tray_card.bind(button, data))
 		tray_buttons[data] = button
-	remove_button = _button(tray, Rect2(0, 0, 106, 92), "Remove")
+	remove_button = _button(tray, Rect2(0, 0, 92, 92), "Remove")
 	remove_button.pressed.connect(func(): board.remove_mode = not board.remove_mode)
 	_set_icon(remove_button, "icon_remove")
 
@@ -153,8 +153,10 @@ func _draw_header() -> void:
 		message = tr("LEVEL COMPLETE!")
 		color = GREEN
 	_text(Vector2(244, 49), message, 21, color, serif)
-	_text(Vector2(786, 36), run_text, 13)
-	_text(Vector2(786, 58), best_text, 13)
+	# คะแนนชิดขวาก่อนปุ่ม Sandbox (ซ่อนตอนติดขัด เพราะข้อความเตือนยาวกว่า)
+	if not board.has_gear_conflict:
+		draw_string(ThemeDB.fallback_font, Vector2(628, 36), run_text, HORIZONTAL_ALIGNMENT_RIGHT, 200, 13, INK)
+		draw_string(ThemeDB.fallback_font, Vector2(628, 58), best_text, HORIZONTAL_ALIGNMENT_RIGHT, 200, 13, INK)
 
 func _draw_goals() -> void:
 	_text(Vector2(PANEL_X, 104), tr("GOALS"), 22, INK, serif)
