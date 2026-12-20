@@ -1,7 +1,6 @@
 class_name MainMenu
 extends Control
-# เมนูหลักสไตล์แบบแปลนวิศวกรรมยุควิกตอเรีย: กริดกระดาษ เฟืองทองเหลืองที่ขบกันหมุนช้า ๆ ป้ายชื่อเกมมีกรอบหมุด
-# โหมด "main" = ปุ่มเมนู, โหมด "levels" = เลือกด่าน (ล็อกด่านจนกว่าจะผ่านด่านก่อนหน้า)
+
 
 signal play_pressed
 signal level_chosen(index : int)
