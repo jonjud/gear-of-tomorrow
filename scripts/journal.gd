@@ -17,7 +17,7 @@ func _ready() -> void:
 
 	_label(title, Rect2(240, 80, 800, 60), 36)
 	_label(body, Rect2(240, 170, 800, 380), 24)
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.autowrap_mode = TextServer.AUTOWRAP_OFF # _wrap() ตัดบรรทัดเอง
 	_button("<", 240, func(): show_page(page - 1))
 	_button(">", 380, func(): show_page(page + 1))
 	_button("Close", 900, hide)
@@ -50,8 +50,30 @@ func show_page(number : int) -> void:
 	page = clampi(number, 1, PAGES)
 	if page <= unlocked():
 		title.text = tr("PAGE_%d_TITLE" % page)
-		body.text = tr("PAGE_%d_BODY" % page)
+		body.text = _wrap(tr("PAGE_%d_BODY" % page))
 	else:
 		title.text = "%d / %d" % [page, PAGES]
-		body.text = tr("Solve more levels to unlock this page.")
+		body.text = _wrap(tr("Solve more levels to unlock this page."))
 	show()
+
+# ตัดบรรทัดเอง: ไทยไม่มีช่องว่างระหว่างคำ ตัวตัดคำอัตโนมัติจึงตัดกลางคำ
+# ในไฟล์แปลมีตัวคั่น U+200B คั่นระหว่างคำไทยไว้ ที่นี่ตัดบรรทัดเฉพาะตรงตัวคั่นหรือช่องว่าง
+func _wrap(text : String) -> String:
+	var zwsp := char(0x200B)
+	var font : Font = body.get_theme_font("font")
+	var font_size : int = body.get_theme_font_size("font_size")
+	var max_width : float = body.size.x
+	var tokens : PackedStringArray = []
+	for chunk in text.split(zwsp):
+		var parts := chunk.split(" ")
+		for i in parts.size():
+			tokens.append(parts[i] + (" " if i < parts.size() - 1 else ""))
+	var lines : PackedStringArray = []
+	var line := ""
+	for token in tokens:
+		if line != "" and font.get_string_size(line + token, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > max_width:
+			lines.append(line.strip_edges(false, true))
+			line = ""
+		line += token
+	lines.append(line)
+	return "\n".join(lines)

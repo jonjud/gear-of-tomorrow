@@ -34,6 +34,7 @@ func _ready() -> void:
 	layer.add_child(hud)
 	hud.setup(board)
 	menu.hud = hud
+	menu.audio = audio
 	menu.serif = hud.serif
 	menu.theme = hud.theme
 	for level in levels:
@@ -53,6 +54,7 @@ func _ready() -> void:
 	menu.journal_pressed.connect(func(): journal.show_page(1))
 	menu.language_pressed.connect(_toggle_language)
 	menu.quit_pressed.connect(func(): get_tree().quit())
+	menu.reset_progress_pressed.connect(_reset_progress)
 	hud.menu_pressed.connect(open_menu)
 	hud.hint_pressed.connect(_on_hint_pressed)
 	hud.journal_pressed.connect(func(): journal.show_page(1))
@@ -77,6 +79,7 @@ func _ready() -> void:
 	hud.direction_pressed.connect(func():
 		sandbox_cw = not sandbox_cw
 		load_current())
+	audio.attach_click_sounds(self)
 	open_menu()
 
 func _toggle_language() -> void:
@@ -123,8 +126,11 @@ func _unhandled_key_input(event : InputEvent) -> void:
 				menu.hide()
 		else:
 			open_menu()
-	elif event.keycode == KEY_F9:
-		export_solution()
+	elif event.keycode == KEY_F9 and OS.is_debug_build():
+		export_solution() # เครื่องมือผู้พัฒนา ไม่เปิดในเกมที่ export แล้ว
+	elif event.keycode == KEY_F11:
+		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 # F9: ส่งออกการวางเฟืองปัจจุบันเป็น JSON (ลง Output และคลิปบอร์ด) เอาไปวางใน data/solutions.json เป็นเฉลยของด่านนี้
 func export_solution() -> void:
@@ -137,6 +143,16 @@ func export_solution() -> void:
 	var text := JSON.stringify({_level_key(): items})
 	DisplayServer.clipboard_set(text)
 	print("SOLUTION ", text)
+
+# ล้างคะแนน สมุดบันทึก ตั๋ว และเฉลยที่เปิดไว้ (ไม่แตะการตั้งค่าเสียง)
+func _reset_progress() -> void:
+	for path in [Score.PATH, HintBook.PATH]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	started = false
+	level_index = 0
+	sandbox = false
+	load_current()
+	menu.refresh()
 
 func _level_key() -> String:
 	return String(levels[level_index].level_key)

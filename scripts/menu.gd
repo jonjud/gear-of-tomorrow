@@ -9,6 +9,7 @@ signal sandbox_pressed
 signal journal_pressed
 signal language_pressed
 signal quit_pressed
+signal reset_progress_pressed
 
 const INK := Color("1f3a5f")
 const PAPER := Color("f3ead3")
@@ -19,6 +20,7 @@ const SEPIA := Color("7a5c3a")
 const GREEN := Color("3f7a58")
 
 var hud : Hud
+var audio : Audio
 var serif : Font
 var level_keys : Array = []
 var in_game := false # true = เปิดจากระหว่างเล่น (ปุ่มแรกเป็น Resume)
@@ -32,6 +34,9 @@ var _back_button : Button
 var _best : Array = []     # คะแนนดีสุดต่อด่าน (Vector2i)
 var _unlocked : Array = [] # ด่านนี้เล่นได้หรือยัง
 var _tickets := 0
+var _settings_nodes : Array[Control] = []
+var _reset_button : Button
+var _reset_armed := false
 
 # เฟืองพื้นหลัง: gear[0] เป็นตัวขับ ตัวอื่นขบกับ parent ตามองศา phi (เรเดียน)
 # ซ้ายล่าง และขวาบน รัศมีพิตช์ = ฟัน x 7.5
@@ -43,7 +48,7 @@ func _ready() -> void:
 	_build_gears()
 	var entries := [["Play", Callable(self, "_emit_play")], ["Select Level", Callable(self, "set_mode").bind("levels")],
 		["Sandbox", Callable(self, "_emit_sandbox")], ["Journal", Callable(self, "_emit_journal")],
-		["TH / EN", Callable(self, "_emit_language")], ["Quit", Callable(self, "_emit_quit")]]
+		["Settings", Callable(self, "set_mode").bind("settings")], ["Quit", Callable(self, "_emit_quit")]]
 	for i in entries.size():
 		var b := _make_button(entries[i][0], Rect2(510, 296 + i * 56, 260, 46), entries[i][1])
 		_main_buttons.append(b)
@@ -59,6 +64,7 @@ func _ready() -> void:
 		b.draw.connect(_draw_level_card.bind(b, i))
 		_level_buttons.append(b)
 	_back_button = _make_button("Back", Rect2(540, 596, 200, 46), Callable(self, "set_mode").bind("main"))
+	_build_settings()
 	set_mode("main")
 	set_process(true)
 
@@ -87,7 +93,11 @@ func set_mode(new_mode : String) -> void:
 		b.visible = mode == "main"
 	for b in _level_buttons:
 		b.visible = mode == "levels"
-	_back_button.visible = mode == "levels"
+	_back_button.visible = mode == "levels" or mode == "settings"
+	for node in _settings_nodes:
+		node.visible = mode == "settings"
+	_reset_armed = false
+	_reset_button.text = "Reset progress"
 	refresh()
 
 # อ่านความคืบหน้าล่าสุด (เรียกทุกครั้งที่เปิดเมนู)
@@ -194,8 +204,10 @@ func _draw() -> void:
 		draw_rect(Rect2(corner - Vector2(11, 11), Vector2(22, 22)), INK, false, 2.5)
 	if mode == "main":
 		_draw_title()
-	else:
+	elif mode == "levels":
 		_draw_levels_heading()
+	else:
+		_draw_settings_heading()
 	# ท้ายจอ: ตั๋วเฉลย และปุ่มลัด
 	var left_text := "%s: %d" % [tr("Hint tickets"), _tickets]
 	var right_text := tr("M: sound   Esc: menu")
@@ -251,3 +263,80 @@ func _draw_level_card(b : Button, i : int) -> void:
 		b.draw_polyline(PackedVector2Array([cc + Vector2(-4, 0), cc + Vector2(-1, 4), cc + Vector2(5, -4)]), PAPER, 2.0, true)
 	else:
 		b.draw_string(serif, Vector2(0, 84), tr("New"), HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 14, SEPIA)
+
+# ---------- หน้า Settings: ระดับเสียง ภาษา ล้างความคืบหน้า ----------
+func _build_settings() -> void:
+	var knob := _knob_texture()
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(INK, 0.35)
+	track.set_content_margin_all(0)
+	track.content_margin_top = 3
+	track.content_margin_bottom = 3
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = BRASS
+	fill.content_margin_top = 3
+	fill.content_margin_bottom = 3
+	var rows := [["Music", 250], ["Effects", 320]]
+	for row in rows:
+		var slider := HSlider.new()
+		slider.min_value = 0.0
+		slider.max_value = 1.0
+		slider.step = 0.05
+		slider.position = Vector2(560, row[1] + 6)
+		slider.size = Vector2(300, 28)
+		slider.focus_mode = Control.FOCUS_NONE
+		slider.add_theme_stylebox_override("slider", track)
+		slider.add_theme_stylebox_override("grabber_area", fill)
+		slider.add_theme_stylebox_override("grabber_area_highlight", fill)
+		slider.add_theme_icon_override("grabber", knob)
+		slider.add_theme_icon_override("grabber_highlight", knob)
+		slider.set_meta("row", row[0])
+		add_child(slider)
+		_settings_nodes.append(slider)
+	var music_slider : HSlider = _settings_nodes[0]
+	var sfx_slider : HSlider = _settings_nodes[1]
+	music_slider.value = audio.music_volume if audio else 1.0
+	sfx_slider.value = audio.sfx_volume if audio else 1.0
+	music_slider.value_changed.connect(func(v): if audio: audio.set_music_volume(v))
+	sfx_slider.value_changed.connect(func(v):
+		if audio:
+			audio.set_sfx_volume(v)
+			audio.play_sfx("place")) # ฟังตัวอย่างระดับเสียงเอฟเฟกต์
+	var lang := _make_button("TH / EN", Rect2(510, 392, 260, 46), Callable(self, "_emit_language"))
+	_reset_button = _make_button("Reset progress", Rect2(510, 452, 260, 46), _on_reset_pressed)
+	for b in [lang, _reset_button]:
+		_settings_nodes.append(b)
+
+# กดครั้งแรกให้ยืนยัน กดซ้ำจึงล้างจริง กันกดพลาด
+func _on_reset_pressed() -> void:
+	if not _reset_armed:
+		_reset_armed = true
+		_reset_button.text = "Click again to confirm"
+		get_tree().create_timer(3.0).timeout.connect(func():
+			if _reset_armed:
+				_reset_armed = false
+				_reset_button.text = "Reset progress")
+		return
+	_reset_armed = false
+	_reset_button.text = "Reset progress"
+	reset_progress_pressed.emit()
+
+func _knob_texture() -> ImageTexture:
+	var img := Image.create(26, 26, false, Image.FORMAT_RGBA8)
+	for y in 26:
+		for x in 26:
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(Vector2(13, 13))
+			if d <= 12.0:
+				img.set_pixel(x, y, INK if d > 9.0 else BRASS_LIGHT)
+	return ImageTexture.create_from_image(img)
+
+func _draw_settings_heading() -> void:
+	var plaque := Rect2(440, 52, 400, 110)
+	_card(plaque, INK)
+	_centered(plaque, tr("Settings"), 36, INK, 118)
+	draw_line(Vector2(plaque.position.x + 50, 134), Vector2(plaque.end.x - 50, 134), Color(SEPIA, 0.8), 1.5)
+	for row in [["Music", 250], ["Effects", 320]]:
+		var plate := Rect2(392, row[1] + 2, 156, 36)
+		draw_rect(plate, Color(CARD, 0.94))
+		draw_rect(plate, Color(SEPIA, 0.5), false, 1.0)
+		draw_string(serif, Vector2(plate.position.x, row[1] + 28), tr(row[0]), HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 22, INK)
