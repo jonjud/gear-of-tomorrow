@@ -15,6 +15,7 @@ func _draw() -> void:
 	var seen = board.inspected
 	if is_instance_valid(seen) and not board.has_gear_conflict and is_instance_valid(seen.driver):
 		_link(seen.driver, seen) 
+	_draw_hint_ghosts()
 	var cell : float = board.cell
 	for part in board.get_unique_parts():
 		if part.is_source:
@@ -108,3 +109,20 @@ func _source_label(part) -> void:
 	draw_rect(rect, BRASS)
 	draw_rect(rect, INK, false, 1.5)
 	draw_string(font, Vector2(rect.position.x, y + 11), text, HORIZONTAL_ALIGNMENT_CENTER, w, 11, INK)
+
+# เงาโปร่งแสงของชิ้นที่ควรวาง (เฉลย) หายไปเองเมื่อผู้เล่นวางตรงตำแหน่ง
+func _draw_hint_ghosts() -> void:
+	var cell : float = board.cell
+	var pulse := 0.34 + 0.12 * sin(Time.get_ticks_msec() / 350.0)
+	for hint in board.hint_pieces:
+		if board.hint_piece_done(hint):
+			continue
+		var data : PartData = hint["data"]
+		var origin := Vector2(hint["cell"]) * cell
+		var size := Vector2(data.get_footprint(hint["rot"])) * cell
+		Hud.draw_piece(self, data, hint["rot"], origin, cell, pulse)
+		var rect := Rect2(origin, size).grow(-2)
+		draw_rect(rect, Color(BRASS, 0.10))
+		var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
+		for i in 4:
+			draw_dashed_line(corners[i], corners[(i + 1) % 4], Color(BRASS, 0.95), 2.0, 6.0)

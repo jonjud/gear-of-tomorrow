@@ -1,0 +1,652 @@
+{
+ "lvl1": [
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    3,
+    2
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    4,
+    2
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    5,
+    2
+   ]
+  }
+ ],
+ "lvl2": [
+  {
+   "part": "medium",
+   "rot": 0,
+   "cell": [
+    3,
+    1
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    5,
+    2
+   ]
+  }
+ ],
+ "lvl3": [
+  {
+   "part": "c16_8",
+   "rot": 0,
+   "cell": [
+    3,
+    2
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    5,
+    2
+   ]
+  }
+ ],
+ "lvl4": [
+  {
+   "part": "c16_8",
+   "rot": 2,
+   "cell": [
+    2,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    3,
+    4
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    4,
+    4
+   ]
+  }
+ ],
+ "lvl5": [
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    3,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    4,
+    3
+   ]
+  },
+  {
+   "part": "medium",
+   "rot": 0,
+   "cell": [
+    5,
+    2
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    6,
+    4
+   ]
+  }
+ ],
+ "lvl6": [
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    3,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    4,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    5,
+    3
+   ]
+  },
+  {
+   "part": "c16_8",
+   "rot": 1,
+   "cell": [
+    6,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    6,
+    2
+   ]
+  }
+ ],
+ "lvl7": [
+  {
+   "part": "medium",
+   "rot": 0,
+   "cell": [
+    3,
+    2
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    4,
+    4
+   ]
+  },
+  {
+   "part": "medium",
+   "rot": 0,
+   "cell": [
+    4,
+    5
+   ]
+  },
+  {
+   "part": "c16_8",
+   "rot": 1,
+   "cell": [
+    6,
+    4
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    7,
+    5
+   ]
+  }
+ ],
+ "lvl8": [
+  {
+   "part": "medium",
+   "rot": 0,
+   "cell": [
+    2,
+    2
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    4,
+    2
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    5,
+    2
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    6,
+    2
+   ]
+  },
+  {
+   "part": "medium",
+   "rot": 0,
+   "cell": [
+    6,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    8,
+    3
+   ]
+  },
+  {
+   "part": "c16_8",
+   "rot": 3,
+   "cell": [
+    8,
+    1
+   ]
+  }
+ ],
+ "lvl9": [
+  {
+   "part": "c24_16",
+   "rot": 2,
+   "cell": [
+    3,
+    3
+   ]
+  },
+  {
+   "part": "c16_8",
+   "rot": 0,
+   "cell": [
+    4,
+    2
+   ]
+  },
+  {
+   "part": "medium",
+   "rot": 0,
+   "cell": [
+    6,
+    2
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    8,
+    3
+   ]
+  },
+  {
+   "part": "c24_8",
+   "rot": 1,
+   "cell": [
+    9,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    9,
+    5
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    9,
+    6
+   ]
+  }
+ ],
+ "lvl10": [
+  {
+   "part": "c16_8",
+   "rot": 0,
+   "cell": [
+    2,
+    3
+   ]
+  },
+  {
+   "part": "c24_8",
+   "rot": 0,
+   "cell": [
+    4,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    4,
+    2
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    6,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    7,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    8,
+    3
+   ]
+  }
+ ],
+ "lvl11": [
+  {
+   "part": "c24_16",
+   "rot": 0,
+   "cell": [
+    2,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    4,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    4,
+    2
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    5,
+    3
+   ]
+  },
+  {
+   "part": "c16_8",
+   "rot": 2,
+   "cell": [
+    6,
+    3
+   ]
+  },
+  {
+   "part": "c24_8",
+   "rot": 1,
+   "cell": [
+    6,
+    4
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    8,
+    3
+   ]
+  }
+ ],
+ "lvl12": [
+  {
+   "part": "c24_16",
+   "rot": 0,
+   "cell": [
+    2,
+    3
+   ]
+  },
+  {
+   "part": "c16_8",
+   "rot": 2,
+   "cell": [
+    4,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    4,
+    2
+   ]
+  },
+  {
+   "part": "c24_8",
+   "rot": 1,
+   "cell": [
+    4,
+    4
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    5,
+    5
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    6,
+    5
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    6,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    7,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    8,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    8,
+    2
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    8,
+    4
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    8,
+    5
+   ]
+  }
+ ],
+ "lvl13": [
+  {
+   "part": "c24_8",
+   "rot": 2,
+   "cell": [
+    1,
+    3
+   ]
+  },
+  {
+   "part": "c24_8",
+   "rot": 1,
+   "cell": [
+    4,
+    3
+   ]
+  },
+  {
+   "part": "c16_8",
+   "rot": 1,
+   "cell": [
+    5,
+    2
+   ]
+  },
+  {
+   "part": "c24_16",
+   "rot": 2,
+   "cell": [
+    6,
+    3
+   ]
+  },
+  {
+   "part": "c16_8",
+   "rot": 0,
+   "cell": [
+    8,
+    3
+   ]
+  },
+  {
+   "part": "c24_16",
+   "rot": 0,
+   "cell": [
+    5,
+    5
+   ]
+  },
+  {
+   "part": "medium",
+   "rot": 0,
+   "cell": [
+    6,
+    6
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    4,
+    0
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    4,
+    1
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    5,
+    1
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    7,
+    2
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    3,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    10,
+    3
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    4,
+    5
+   ]
+  },
+  {
+   "part": "small",
+   "rot": 0,
+   "cell": [
+    8,
+    7
+   ]
+  }
+ ]
+}

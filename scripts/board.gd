@@ -48,6 +48,14 @@ signal jam_started # เฟืองเพิ่งเปลี่ยนจา�
 # กรอบแบบแปลน (พิกัดในบอร์ด) ใหญ่กว่ากริด เพื่อไม่ให้ช่องกับเฟืองทับเส้นขอบและหมุดมุม
 var frame_rect := Rect2()
 
+var input_blocked := false # เมนู/สมุดบันทึกเปิดอยู่ ห้ามวางหรือรื้อเฟืองทะลุไปข้างหลัง
+var hint_pieces : Array = [] # เฉลยที่เปิดแล้ว: {data, cell, rot} (วาดเป็นเงาโดย overlay)
+
+# ชิ้นเฉลยนี้ถูกวางตรงตำแหน่งแล้วหรือยัง (ชิ้นเดียวกัน ช่องซ้ายบนเดียวกัน หันเหมือนกัน)
+func hint_piece_done(hint : Dictionary) -> bool:
+	var part = gears.get(hint["cell"])
+	return part != null and part.data == hint["data"] and part.origin_cell == hint["cell"] and part.rot == hint["rot"]
+
 func _ready() -> void:
 	var overlay := preload("res://scripts/overlay.gd").new()
 	overlay.board = self
@@ -281,7 +289,8 @@ func check_source() -> Array[Part]:
 	return source_array
 
 func _input(event: InputEvent) -> void:
-	
+	if input_blocked:
+		return
 	if event.is_action_pressed("small_gear"):
 		selected_data = small
 	elif event.is_action_pressed("medium_gear"):
@@ -294,6 +303,8 @@ func _input(event: InputEvent) -> void:
 		selected_rot = (selected_rot + 1) % 4
 
 func _unhandled_input(event: InputEvent) -> void:
+	if input_blocked:
+		return
 	if event is InputEventMouseButton and event.is_pressed():
 		var c := pos_to_cell(get_local_mouse_position())
 		if event.button_index == MOUSE_BUTTON_RIGHT or (event.button_index == MOUSE_BUTTON_LEFT and remove_mode):

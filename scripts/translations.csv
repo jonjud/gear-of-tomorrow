@@ -79,3 +79,21 @@ HINT_7,Hatched cells are blocked and parts are limited. Find a way around.,ช�
 HINT_8,Tap a gear and read the WHY box to see where its speed comes from.,แตะเฟืองแล้วอ่านกล่อง WHY เพื่อดูว่าความเร็วมาจากไหน
 HINT_GENERIC,"Gears in a closed loop must agree on speed and direction, or they JAM.",เฟืองที่ต่อกันเป็นวงต้องลงตัวทั้งความเร็วและทิศ ไม่งั้นจะติดขัด
 HINT_SANDBOX,"Use the buttons on the right to set the target, then build a train to match it.",ใช้ปุ่มด้านขวาตั้งเป้าหมาย แล้วต่อเฟืองให้ตรงตามนั้น
+Play,Play,เริ่มเล่น
+Continue,Continue,เล่นต่อ
+Resume,Resume,กลับไปเล่น
+Select Level,Select Level,เลือกด่าน
+SELECT LEVEL,SELECT LEVEL,เลือกด่าน
+Quit,Quit,ออกจากเกม
+Back,Back,กลับ
+Menu,Menu,เมนู
+Hint,Hint,เฉลย
+Shown,Shown,เปิดแล้ว
+No ticket,No ticket,ตั๋วหมด
+No hint,No hint,ยังไม่มี
+Hint tickets,Hint tickets,ตั๋วเฉลย
++1 hint ticket!,+1 hint ticket!,ได้ตั๋วเฉลย +1 ใบ!
+M: sound   Esc: menu,M: sound   Esc: menu,M: เสียง   Esc: เมนู
+A puzzle of cogs and revolutions,A puzzle of cogs and revolutions,เกมพัซเซิลเฟืองและการปฏิวัติ
+Gear of Tomorrow,Gear of Tomorrow,Gear of Tomorrow
+New,New,ใหม่

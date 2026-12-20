@@ -6,6 +6,8 @@ signal reset_pressed
 signal next_pressed
 signal language_pressed
 signal journal_pressed
+signal menu_pressed
+signal hint_pressed
 signal sandbox_pressed
 signal speed_pressed
 signal direction_pressed
@@ -33,6 +35,10 @@ var serif : Font
 var run_text := ""
 var best_text := ""
 var sandbox_buttons : Array[Button] = []
+var hint_button : Button
+var hint_tickets := 0
+var hint_state := "ready" # ready = กดได้, shown = เปิดเงาแล้ว, empty = ตั๋วหมด, none = ด่านนี้ยังไม่มีเฉลย
+var bonus_text := "" # ข้อความโบนัสตอนผ่านด่าน เช่น ได้ตั๋วเฉลย
 
 func setup(p_board) -> void:
 	board = p_board
@@ -70,16 +76,45 @@ func setup(p_board) -> void:
 	remove_button.pressed.connect(func(): board.remove_mode = not board.remove_mode)
 	_set_icon(remove_button, "icon_remove")
 
+	# ปุ่มเฉลย: การ์ดรูปตั๋ว (ซ่อนใน sandbox) ท้ายถาด จึงไม่ชนปุ่มข้างขวา
+	hint_button = _button(tray, Rect2(0, 0, 92, 92), "")
+	hint_button.pressed.connect(func(): hint_pressed.emit())
+	hint_button.draw.connect(_draw_hint_card)
+
 	rotate_button = _button(self, Rect2(PANEL_X + 308, 484, 100, 48), "Rotate (R)")
 	rotate_button.add_theme_font_size_override("font_size", 15)
 	rotate_button.pressed.connect(func(): board.selected_rot = (board.selected_rot + 1) % 4)
 	_set_icon(rotate_button, "icon_rotate")
 	
-	var lang := _button(self, Rect2(720, 616, 96, 44), "TH / EN")
-	lang.pressed.connect(func(): language_pressed.emit())
-	
-	var book := _button(self, Rect2(720, 668, 96, 44), "Journal")
-	book.pressed.connect(func(): journal_pressed.emit())
+	# กลุ่มปุ่มมุมขวาล่าง: ภาษา / สมุด / เมนู (แถวละ 30px)
+	var cluster := [["TH / EN", 616, language_pressed], ["Journal", 652, journal_pressed], ["Menu", 688, menu_pressed]]
+	for entry in cluster:
+		var b := _button(self, Rect2(720, entry[1], 96, 30), entry[0])
+		b.add_theme_font_size_override("font_size", 15)
+		b.pressed.connect(func(): entry[2].emit())
+
+# การ์ดปุ่มเฉลย: ตั๋วทองเหลืองมีรอยปรุ + ป้ายจำนวนตั๋ว
+func _draw_hint_card() -> void:
+	var b := hint_button
+	var c := Vector2(b.size.x / 2.0, 34)
+	var ticket := Rect2(c - Vector2(25, 15), Vector2(50, 30))
+	b.draw_rect(ticket, BRASS)
+	b.draw_rect(ticket, INK, false, 2.0)
+	b.draw_circle(Vector2(ticket.position.x, c.y), 6, CARD) # รอยบากข้างตั๋ว
+	b.draw_circle(Vector2(ticket.end.x, c.y), 6, CARD)
+	b.draw_arc(Vector2(ticket.position.x, c.y), 6, -PI / 2, PI / 2, 12, INK, 2.0)
+	b.draw_arc(Vector2(ticket.end.x, c.y), 6, PI / 2, PI * 1.5, 12, INK, 2.0)
+	b.draw_dashed_line(Vector2(c.x - 12, ticket.position.y + 3), Vector2(c.x - 12, ticket.end.y - 3), INK, 1.5, 3.0)
+	b.draw_string(serif, Vector2(c.x - 4, c.y + 8), "?", HORIZONTAL_ALIGNMENT_LEFT, 20, 22, INK)
+	var label := tr("Hint")
+	match hint_state:
+		"shown": label = tr("Shown")
+		"empty": label = tr("No ticket")
+		"none": label = tr("No hint")
+	b.draw_string(serif, Vector2(0, b.size.y - 10), label, HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 16, INK)
+	var badge := Vector2(b.size.x - 14, 14)
+	b.draw_circle(badge, 12, INK if hint_tickets > 0 else SEPIA)
+	b.draw_string(serif, badge + Vector2(-12, 5), str(hint_tickets), HORIZONTAL_ALIGNMENT_CENTER, 24, 15, PAPER)
 
 func _draw_tray_card(button : Button, data : PartData) -> void:
 	var footprint := data.get_footprint(0)
@@ -123,6 +158,10 @@ func _process(_delta : float) -> void:
 		_highlight(button, data == board.selected_data and not board.remove_mode)
 		button.modulate.a = 1.0 if count > 0 else 0.45
 	_highlight(remove_button, board.remove_mode)
+	hint_button.visible = level_text != tr("SANDBOX")
+	hint_button.disabled = hint_state != "ready"
+	hint_button.modulate.a = 1.0 if hint_state == "ready" else 0.5
+	hint_button.queue_redraw()
 	rotate_button.visible = board.selected_data.is_compound and not board.remove_mode
 	next_button.visible = board.is_level_completed and has_next
 	queue_redraw()
@@ -154,7 +193,9 @@ func _draw_header() -> void:
 	elif board.is_level_completed:
 		message = tr("LEVEL COMPLETE!")
 		color = GREEN
-	_text(Vector2(244, 49), message, 21, color, serif)
+	_text(Vector2(244, 49 if bonus_text.is_empty() or not board.is_level_completed else 38), message, 21, color, serif)
+	if board.is_level_completed and not bonus_text.is_empty():
+		_text(Vector2(244, 62), bonus_text, 15, SEPIA, serif)
 	# คะแนนชิดขวาก่อนปุ่ม Sandbox (ซ่อนตอนติดขัด เพราะข้อความเตือนยาวกว่า)
 	if not board.has_gear_conflict:
 		draw_string(ThemeDB.fallback_font, Vector2(628, 36), run_text, HORIZONTAL_ALIGNMENT_RIGHT, 200, 13, INK)
