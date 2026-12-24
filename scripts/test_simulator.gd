@@ -1,0 +1,32 @@
+extends Node2D
+
+func _ready() -> void:
+	var links: Array[Link] = [
+		_link(0, 1, -1, 1),  # เฟือง 8 → 8
+		_link(1, 2, -1, 2),  # เฟือง 8 → 16
+	]
+	var r := Simulator.solve(Vector2i(0, 0), links)
+	assert(r.speeds[Vector2i(2, 0)] == [1, 2])
+	assert(not r.jammed)
+
+	links.append(_link(0, 2, 1, 1))  # ทางที่สองที่ขัดกัน
+	assert(Simulator.solve(Vector2i(0, 0), links).jammed)
+	print("ผ่านหมด")
+	
+	var gear := _link(0, 1, -1, 1)    # ต้นทาง → คลัตช์
+	var gated := _link(1, 2, -1, 1)   # คลัตช์ → ลูกเบี้ยว
+	gated.clutch_row = 0
+	var chain: Array[Link] = [gear, gated]
+	var t := Timeline.run(Vector2i(0, 0), chain, [range(12)])
+	var cam := Vector2i(2, 0)
+	assert(t.history[12][cam] == [12, 1])  # หมุนครึ่งรอบ
+	assert(t.history[24][cam] == [12, 1])  # แล้วค้าง
+	print("Timeline ผ่าน")
+
+func _link(ax: int, bx: int, num: int, den: int) -> Link: #create link 
+	var l := Link.new()
+	l.a = Vector2i(ax, 0)
+	l.b = Vector2i(bx, 0)
+	l.ratio_num = num
+	l.ratio_den = den
+	return l

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://2sbjggc70u5y"]
+
+[ext_resource type="Script" uid="uid://cn17j4tgeu0bw" path="res://scripts/test_simulator.gd" id="1_kkde0"]
+
+[node name="Test Simulator" type="Node2D" unique_id=1625106972]
+script = ExtResource("1_kkde0")
