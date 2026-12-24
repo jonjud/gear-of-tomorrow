@@ -16,6 +16,7 @@ var drag_from := NONE
 var timeline := {}
 var hits := {}
 var won := false
+var playing := true
 
 func _ready() -> void:
 	position = Vector2(40, 40)
@@ -27,7 +28,8 @@ func _ready() -> void:
 	_refresh()
 
 func _process(delta: float) -> void:
-	time += delta
+	if playing:
+		time += delta
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -36,6 +38,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			tool = TOOLS[event.keycode]
 		elif event.keycode == KEY_R:
 			rot = (rot + 1) % 4
+		elif event.keycode == KEY_SPACE:
+			playing = not playing
 	elif event is InputEventMouseButton:
 		var cell := Vector2i((get_local_mouse_position() / CELL).floor())
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -121,6 +125,7 @@ func _draw() -> void:
 				draw_line(center - lobe, center + lobe, Color("7a4a1f"), 16.0)
 			elif part.type == &"pulley":
 				draw_arc(center, CELL * 0.25, 0, TAU, 32, INK, 6.0)
+	_draw_timeline(beat_f)
 
 	for belt in board.belts:
 		var a := _center(belt[0])
@@ -151,3 +156,18 @@ func _draw_gear(center: Vector2, angle: float, color: Color) -> void:
 	draw_circle(center, CELL * 0.43, color)
 	draw_line(center, center + Vector2.from_angle(angle) * CELL * 0.35, INK, 4.0)
 	draw_circle(center, CELL * 0.08, INK)
+
+func _draw_timeline(beat_f: float) -> void:
+	var top := Board.SIZE.y * CELL + 45
+	var y := top
+	for target: Vector2i in TARGETS:
+		var got: Array = hits.get(target, [])
+		for b in 24:
+			var box := Rect2(b * 24, y, 22, 22)
+			if b in got:
+				draw_rect(box, Color("4f8a4f") if b in TARGETS[target] else Color("b03a3a"))
+			var wanted: bool = b in TARGETS[target]
+			draw_rect(box, INK, false, 4.0 if wanted else 1.0)
+		_text(Vector2(584, y + 16), board.blocked[target])
+		y += 30
+	draw_line(Vector2(beat_f * 24, top - 4), Vector2(beat_f * 24, y), Color("b03a3a"), 2.0)
