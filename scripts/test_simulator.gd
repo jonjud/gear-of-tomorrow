@@ -2,6 +2,7 @@ extends Node2D
 
 func _ready() -> void:
 	_test_link_builder()
+	_test_board()
 	
 	var links: Array[Link] = [
 		_link(0, 1, -1, 1),  # เฟือง 8 → 8
@@ -68,4 +69,22 @@ func _test_link_builder() -> void:
 	var t := Timeline.run(Vector2i(0, 2), LinkBuilder.build(parts), [range(12)])
 	assert(Cam.strikes(t.history, bell, 0, 2) == [12])
 	assert(Cam.strikes(t.history, hammer, 6, 2) == [6])
+	
+	var b := {Vector2i(0, 0): {"type": &"pulley"}, Vector2i(4, 0): {"type": &"pulley"}}
+	var belts := [[Vector2i(0, 0), Vector2i(4, 0)]]
+	var r := Simulator.solve(Vector2i(0, 0), LinkBuilder.build(b, belts))
+	assert(r.speeds[Vector2i(4, 0)] == [1, 1])  # ทิศเดิม
+	print("สายพาน ผ่าน")
 	print("LinkBuilder ผ่าน")
+
+func _test_board() -> void:
+	var board := Board.new()
+	for c in [Vector2i(0, 1), Vector2i(4, 1), Vector2i(2, 0), Vector2i(2, 3), Vector2i(1, 0)]:
+		assert(board.place(c, &"pulley"))
+	assert(not board.place(Vector2i(0, 1), &"gear"))              # ช่องไม่ว่าง
+	assert(board.add_belt(Vector2i(0, 1), Vector2i(4, 1)))
+	assert(not board.add_belt(Vector2i(2, 0), Vector2i(2, 3)))    # ตัดกัน
+	assert(not board.add_belt(Vector2i(1, 0), Vector2i(2, 0)))    # สั้นไป
+	board.remove(Vector2i(0, 1))
+	assert(board.belts.is_empty())                                # สายหายตามรอก
+	print("Board ผ่าน")
