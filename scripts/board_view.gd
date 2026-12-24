@@ -1,37 +1,47 @@
 extends Node2D
 
 const CELL := 72
-const SOURCE := Vector2i(0, 2)  # A3
-var board := Board.new()
-
-const SECONDS_PER_CYCLE := 4.0  # ต้นทางหมุน 1 รอบ
-const TOOLS := {KEY_1: &"gear", KEY_2: &"cam", KEY_3: &"pulley", KEY_4: &"clutch", KEY_5: &"rod"}
+const SOURCE := Vector2i(0, 2)
 const NONE := Vector2i(-1, -1)
-var drag_from := NONE
+const SECONDS_PER_CYCLE := 4.0
+const TOOLS := {KEY_1: &"gear", KEY_2: &"cam", KEY_3: &"pulley", KEY_4: &"clutch", KEY_5: &"rod"}
+const TARGETS := {Vector2i(7, 0): [0, 12], Vector2i(7, 5): [6, 18]}  # ระฆัง, ค้อน
+const INK := Color("1f3a5f")
+
+var board := Board.new()
+var time := 0.0
 var tool: StringName = &"gear"
 var rot := 0
-var time := 0.0
+var drag_from := NONE
+var timeline := {}
+var hits := {}
+var won := false
 
 func _ready() -> void:
 	position = Vector2(40, 40)
 	board.place(SOURCE, &"source")
 	for y in range(1, 5):
-		board.blocked[Vector2i(3, y)] = &"wall"    # D2–D5
-	board.blocked[Vector2i(7, 0)] = &"bell"        # H1
-	board.blocked[Vector2i(7, 5)] = &"hammer"      # H6
+		board.blocked[Vector2i(3, y)] = &"wall"
+	board.blocked[Vector2i(7, 0)] = &"bell"
+	board.blocked[Vector2i(7, 5)] = &"hammer"
+	_refresh()
+
+func _process(delta: float) -> void:
+	time += delta
+	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if TOOLS.has(event.keycode):
 			tool = TOOLS[event.keycode]
 		elif event.keycode == KEY_R:
-			rot = (rot + 1) % 2
+			rot = (rot + 1) % 4
 	elif event is InputEventMouseButton:
 		var cell := Vector2i((get_local_mouse_position() / CELL).floor())
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if not event.pressed:
 				if drag_from != NONE:
-					board.add_belt(drag_from, cell)  # ผิดกติกาจะไม่เกิดสาย
+					board.add_belt(drag_from, cell)
 				drag_from = NONE
 			elif board.parts.get(cell, {}).get("type") == &"pulley":
 				drag_from = cell
@@ -39,64 +49,95 @@ func _unhandled_input(event: InputEvent) -> void:
 				board.place(cell, tool, rot)
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and cell != SOURCE:
 			board.remove(cell)
+		_refresh()
 
-func _process(delta: float) -> void:
-	time += delta
-	queue_redraw()
+# คำนวณใหม่ทุกครั้งที่กระดานเปลี่ยน
+func _refresh() -> void:
+	timeline = Timeline.run(SOURCE, board.links(), [])
+	hits.clear()
+	var list := []
+	for target: Vector2i in TARGETS:
+		var rod := target + Vector2i.LEFT
+		var cam := rod + Vector2i.LEFT
+		var r: Dictionary = board.parts.get(rod, {})
+		var c: Dictionary = board.parts.get(cam, {})
+		if r.get("type") != &"rod" or r.rot % 2 != 0:
+			continue
+		if c.get("type") != &"cam" or not timeline.history[0].has(cam):
+			continue
+		var t := {"cam": cam, "offset": c.rot * 6, "lobes": 2, "want": TARGETS[target]}
+		list.append(t)
+		hits[target] = Cam.strikes(timeline.history, cam, t.offset, 2)
+	won = list.size() == TARGETS.size() and Contract.check(timeline, list).win
+
+func _turned(beat: int, cell: Vector2i) -> float:
+	var a: Array = timeline.history[beat].get(cell, [0, 1])
+	return float(a[0]) / a[1]
+
+func _center(cell: Vector2i) -> Vector2:
+	return (Vector2(cell) + Vector2(0.5, 0.5)) * CELL
 
 func _draw() -> void:
+	var cycle := int(time / SECONDS_PER_CYCLE)
+	var beat_f := fposmod(time, SECONDS_PER_CYCLE) / SECONDS_PER_CYCLE * 24
+	var beat := int(beat_f)
+
 	draw_rect(Rect2(Vector2.ZERO, Board.SIZE * CELL), Color("f3e9d2"))
 	for x in Board.SIZE.x:
 		for y in Board.SIZE.y:
-			draw_rect(Rect2(Vector2(x, y) * CELL, Vector2(CELL, CELL)), Color("1f3a5f"), false, 1.0)
-	var speeds: Dictionary = Simulator.solve(SOURCE, board.links()).speeds
-	for cell: Vector2i in board.parts:
-		var color := Color("8a8a8a")      
-		if cell == SOURCE:
-			color = Color("7a2e2e")         
-		elif speeds.has(cell):
-			color = Color("c8a24a")        
-		var angle := (cell.x + cell.y) % 2 * PI / 8  # เหลื่อมครึ่งฟัน ให้ขบกันพอดี
-		if speeds.has(cell):
-			var s: Array = speeds[cell]
-			angle += TAU * time / SECONDS_PER_CYCLE * s[0] / s[1]
-		var center := (Vector2(cell) + Vector2(0.5, 0.5)) * CELL
-		var part: Dictionary = board.parts[cell]
-		if part.type == &"clutch":
-			var dir := Vector2.RIGHT if part.rot == 0 else Vector2.DOWN
-			draw_line(center - dir * CELL * 0.5, center + dir * CELL * 0.5, color, 14.0)
-			draw_rect(Rect2(center - Vector2.ONE * CELL * 0.28, Vector2.ONE * CELL * 0.56), color)
-		elif part.type == &"rod":
-			var dir := Vector2.RIGHT if part.rot == 0 else Vector2.DOWN
-			draw_line(center - dir * CELL * 0.5, center + dir * CELL * 0.5, Color("7a4a1f"), 10.0)
-		else:
-			_draw_gear(center, angle, color)
-			if part.type == &"cam":
-				var lobe := Vector2.from_angle(angle) * CELL * 0.38
-				draw_line(center - lobe, center + lobe, Color("7a4a1f"), 18.0)
-			elif part.type == &"pulley":
-				draw_arc(center, CELL * 0.25, 0, TAU, 32, Color("1f3a5f"), 6.0)
+			draw_rect(Rect2(Vector2(x, y) * CELL, Vector2(CELL, CELL)), INK, false, 1.0)
+
 	for cell: Vector2i in board.blocked:
 		var pos := Vector2(cell) * CELL
 		if board.blocked[cell] == &"wall":
 			draw_rect(Rect2(pos, Vector2(CELL, CELL)), Color("5b4a3a"))
+			continue
+		var struck: bool = beat in hits.get(cell, [])
+		draw_circle(_center(cell), CELL * (0.45 if struck else 0.35), Color("ffd966") if struck else Color("a0703a"))
+		draw_rect(Rect2(pos + Vector2(0, CELL * 0.25), Vector2(8, CELL * 0.5)), INK)
+		_text(pos + Vector2(14, CELL - 6), board.blocked[cell])
+
+	var speeds: Dictionary = Simulator.solve(SOURCE, board.links()).speeds
+	for cell: Vector2i in board.parts:
+		var part: Dictionary = board.parts[cell]
+		var center := _center(cell)
+		var color := Color("8a8a8a")
+		if cell == SOURCE:
+			color = Color("7a2e2e")
+		elif speeds.has(cell):
+			color = Color("c8a24a")
+		var turned := cycle * _turned(24, cell) + lerpf(_turned(beat, cell), _turned(beat + 1, cell), beat_f - beat)
+		var axis := Vector2.RIGHT if part.rot % 2 == 0 else Vector2.DOWN
+
+		if part.type == &"clutch":
+			draw_line(center - axis * CELL * 0.5, center + axis * CELL * 0.5, color, 14.0)
+			draw_rect(Rect2(center - Vector2.ONE * CELL * 0.28, Vector2.ONE * CELL * 0.56), color)
+		elif part.type == &"rod":
+			draw_line(center - axis * CELL * 0.5, center + axis * CELL * 0.5, Color("7a4a1f"), 10.0)
 		else:
-			draw_circle(pos + Vector2.ONE * CELL * 0.5, CELL * 0.35, Color("a0703a"))
-			draw_rect(Rect2(pos + Vector2(0, CELL * 0.25), Vector2(8, CELL * 0.5)), Color("1f3a5f"))  # แป้นรับ
-			draw_string(ThemeDB.fallback_font, pos + Vector2(14, CELL - 6), board.blocked[cell],
-					HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("1f3a5f"))
-	
+			_draw_gear(center, (cell.x + cell.y) % 2 * PI / 8 + TAU * turned / 24, color)
+			if part.type == &"cam":
+				var lobe := Vector2.from_angle(TAU * (part.rot * 6 + turned) / 24) * CELL * 0.45
+				draw_line(center - lobe, center + lobe, Color("7a4a1f"), 16.0)
+			elif part.type == &"pulley":
+				draw_arc(center, CELL * 0.25, 0, TAU, 32, INK, 6.0)
+
 	for belt in board.belts:
-		var a := (Vector2(belt[0]) + Vector2(0.5, 0.5)) * CELL
-		var b := (Vector2(belt[1]) + Vector2(0.5, 0.5)) * CELL
+		var a := _center(belt[0])
+		var b := _center(belt[1])
 		var side := (b - a).normalized().orthogonal() * CELL * 0.25
 		for s in [side, -side]:
 			draw_line(a + s, b + s, Color(0.3, 0.18, 0.1, 0.7), 5.0)
 	if drag_from != NONE:
-		var from := (Vector2(drag_from) + Vector2(0.5, 0.5)) * CELL
-		draw_line(from, get_local_mouse_position(), Color("1f3a5f"), 2.0)
-	var text := "1 gear  2 cam  3 pulley  4 clutch  R rotate  |  %s %s" % [tool, "H" if rot == 0 else "V"]
-	draw_string(ThemeDB.fallback_font, Vector2(0, Board.SIZE.y * CELL + 30), text)
+		draw_line(_center(drag_from), get_local_mouse_position(), INK, 2.0)
+
+	_text(Vector2(0, Board.SIZE.y * CELL + 30),
+			"1 gear  2 cam  3 pulley  4 clutch  5 rod  R rotate  |  %s  rot %d  |  beat %d" % [tool, rot, beat])
+	if won:
+		_text(Vector2(0, -12), "LEVEL COMPLETE!")
+
+func _text(pos: Vector2, text: String) -> void:
+	draw_string(ThemeDB.fallback_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, INK)
 
 func _draw_gear(center: Vector2, angle: float, color: Color) -> void:
 	for i in 8:
@@ -108,5 +149,5 @@ func _draw_gear(center: Vector2, angle: float, color: Color) -> void:
 			center + Vector2.from_angle(a + 0.17) * CELL * 0.42,
 		]), color)
 	draw_circle(center, CELL * 0.43, color)
-	draw_line(center, center + Vector2.from_angle(angle) * CELL * 0.35, Color("1f3a5f"), 4.0)
-	draw_circle(center, CELL * 0.08, Color("1f3a5f"))
+	draw_line(center, center + Vector2.from_angle(angle) * CELL * 0.35, INK, 4.0)
+	draw_circle(center, CELL * 0.08, INK)
