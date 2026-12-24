@@ -22,6 +22,27 @@ func _ready() -> void:
 	assert(t.history[12][cam] == [12, 1])  # หมุนครึ่งรอบ
 	assert(t.history[24][cam] == [12, 1])  # แล้วค้าง
 	print("Timeline ผ่าน")
+	assert(Cam.strikes(t.history, cam, 0, 2) == [12])  # ด่าน 2
+	assert(Cam.strikes(t.history, cam, 6, 2) == [6])   # ค้อนด่าน 3
+	gated.clutch_row = -1  # ถอดคลัตช์ หมุนตลอด
+	var free := Timeline.run(Vector2i(0, 0), chain, [])
+	assert(Cam.strikes(free.history, cam, 0, 2) == [12, 0])
+	print("Cam ผ่าน")
+	var src := _link(0, 1, -1, 1)
+	var bell := _link(1, 2, -1, 1)
+	var hammer := _link(1, 3, -1, 1)
+	bell.clutch_row = 0
+	hammer.clutch_row = 0
+	var lv3: Array[Link] = [src, bell, hammer]
+	var targets := [
+		{"cam": Vector2i(2, 0), "offset": 0, "lobes": 2, "want": [12]},
+		{"cam": Vector2i(3, 0), "offset": 6, "lobes": 2, "want": [6]},
+	]
+	var ok := Timeline.run(Vector2i(0, 0), lv3, [range(12)])
+	assert(Contract.check(ok, targets).win)
+	var bad := Timeline.run(Vector2i(0, 0), lv3, [range(6)])  # หมุดครึ่งเดียว
+	assert(not Contract.check(bad, targets).win)
+	print("ด่าน 3 ผ่าน")
 
 func _link(ax: int, bx: int, num: int, den: int) -> Link: #create link 
 	var l := Link.new()
