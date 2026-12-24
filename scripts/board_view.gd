@@ -4,6 +4,9 @@ const CELL := 72
 const SOURCE := Vector2i(0, 2)  # A3
 var board := Board.new()
 
+const SECONDS_PER_CYCLE := 4.0  # ต้นทางหมุน 1 รอบ
+var time := 0.0
+
 func _ready() -> void:
 	position = Vector2(40, 40)
 	board.place(SOURCE, &"source")
@@ -18,6 +21,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		board.remove(cell)
 	queue_redraw()
 
+func _process(delta: float) -> void:
+	time += delta
+	queue_redraw()
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, Board.SIZE * CELL), Color("f3e9d2"))
 	for x in Board.SIZE.x:
@@ -30,4 +37,21 @@ func _draw() -> void:
 			color = Color("7a2e2e")         
 		elif speeds.has(cell):
 			color = Color("c8a24a")        
-		draw_circle((Vector2(cell) + Vector2(0.5, 0.5)) * CELL, CELL * 0.45, color)
+		var angle := (cell.x + cell.y) % 2 * PI / 8  # เหลื่อมครึ่งฟัน ให้ขบกันพอดี
+		if speeds.has(cell):
+			var s: Array = speeds[cell]
+			angle += TAU * time / SECONDS_PER_CYCLE * s[0] / s[1]
+		_draw_gear((Vector2(cell) + Vector2(0.5, 0.5)) * CELL, angle, color)
+
+func _draw_gear(center: Vector2, angle: float, color: Color) -> void:
+	for i in 8:
+		var a := angle + i * TAU / 8
+		draw_colored_polygon(PackedVector2Array([
+			center + Vector2.from_angle(a - 0.17) * CELL * 0.42,
+			center + Vector2.from_angle(a - 0.09) * CELL * 0.57,
+			center + Vector2.from_angle(a + 0.09) * CELL * 0.57,
+			center + Vector2.from_angle(a + 0.17) * CELL * 0.42,
+		]), color)
+	draw_circle(center, CELL * 0.43, color)
+	draw_line(center, center + Vector2.from_angle(angle) * CELL * 0.35, Color("1f3a5f"), 4.0)
+	draw_circle(center, CELL * 0.08, Color("1f3a5f"))
