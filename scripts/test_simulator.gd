@@ -1,6 +1,8 @@
 extends Node2D
 
 func _ready() -> void:
+	_test_link_builder()
+	
 	var links: Array[Link] = [
 		_link(0, 1, -1, 1),  # เฟือง 8 → 8
 		_link(1, 2, -1, 2),  # เฟือง 8 → 16
@@ -51,3 +53,19 @@ func _link(ax: int, bx: int, num: int, den: int) -> Link: #create link
 	l.ratio_num = num
 	l.ratio_den = den
 	return l
+
+func _test_link_builder() -> void:
+	# สี่เหลี่ยม 2x2 กับอีกตัวที่ไม่ติดใคร
+	var gears := {
+		Vector2i(0, 0): true, Vector2i(1, 0): true,
+		Vector2i(0, 1): true, Vector2i(1, 1): true,
+		Vector2i(5, 5): true,
+	}
+	var links := LinkBuilder.from_small_gears(gears)
+	assert(links.size() == 4)
+	var r := Simulator.solve(Vector2i(0, 0), links)
+	assert(not r.jammed)
+	assert(r.speeds[Vector2i(1, 0)] == [-1, 1])
+	assert(r.speeds[Vector2i(1, 1)] == [1, 1])
+	assert(not r.speeds.has(Vector2i(5, 5)))
+	print("LinkBuilder ผ่าน")
