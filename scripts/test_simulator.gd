@@ -55,17 +55,17 @@ func _link(ax: int, bx: int, num: int, den: int) -> Link: #create link
 	return l
 
 func _test_link_builder() -> void:
-	# สี่เหลี่ยม 2x2 กับอีกตัวที่ไม่ติดใคร
-	var gears := {
-		Vector2i(0, 0): true, Vector2i(1, 0): true,
-		Vector2i(0, 1): true, Vector2i(1, 1): true,
-		Vector2i(5, 5): true,
-	}
-	var links := LinkBuilder.from_small_gears(gears)
-	assert(links.size() == 4)
-	var r := Simulator.solve(Vector2i(0, 0), links)
-	assert(not r.jammed)
-	assert(r.speeds[Vector2i(1, 0)] == [-1, 1])
-	assert(r.speeds[Vector2i(1, 1)] == [1, 1])
-	assert(not r.speeds.has(Vector2i(5, 5)))
+	var parts := {Vector2i(0, 2): {"type": &"source"}}
+	for c in [Vector2i(1, 2), Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2),
+			Vector2i(5, 1), Vector2i(5, 3), Vector2i(5, 4)]:
+		parts[c] = {"type": &"gear"}
+	parts[Vector2i(2, 2)] = {"type": &"clutch", "rot": 0, "row": 0}
+	var bell := Vector2i(5, 0)
+	var hammer := Vector2i(5, 5)
+	parts[bell] = {"type": &"cam"}
+	parts[hammer] = {"type": &"cam"}
+
+	var t := Timeline.run(Vector2i(0, 2), LinkBuilder.build(parts), [range(12)])
+	assert(Cam.strikes(t.history, bell, 0, 2) == [12])
+	assert(Cam.strikes(t.history, hammer, 6, 2) == [6])
 	print("LinkBuilder ผ่าน")
