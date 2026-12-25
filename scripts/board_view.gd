@@ -20,7 +20,8 @@ var hits := {}
 var won := false
 var playing := true
 var level := 0
-const NEXT := {0: 1, 1: 3, 3: 0}
+const NEXT := {0: 10, 10: 11, 11: 12, 12: 1, 1: 3, 3: 0}
+var locked: Array = []
 const GUIDE := {
 	0: ["TUTORIAL: Ring the bell!",
 		"Pass the power from the red gear to the bell.",
@@ -43,28 +44,60 @@ const GUIDE := {
 		"Clutch (4): connects or cuts the power",
 		"Click the drum row: when the clutch is connected",
 		"Right click: remove    L: back to tutorial"],
+	10: ["LESSON: Belt",
+		"Gears can't pass the wall. A belt can.",
+		"1) Press 3, place pulleys on B3 and E3",
+		"2) hold left mouse one of them and Drag from one pulley to the other"],
+	11: ["LESSON: Cam timing",
+		"The cam decides WHEN the bell rings.",
+		"Press 2, then R to turn it. Place it on F3.",
+		"Wrong timing? Right click it and try again."],
+	12: ["LESSON: Clutch",
+		"Ring only ONCE per turn.",
+		"1) Press 4, place the clutch on C3",
+		"2) Click the first 12 boxes of the drum row"],
 }
 
 func _ready() -> void:
 	position = Vector2(40, 40)
 	_load_level(0)
 
+func _fix(cell: Vector2i, type: StringName) -> void:
+	board.place(cell, type)
+	locked.append(cell)
+
 func _load_level(n: int) -> void:
 	level = n
 	board = Board.new()
 	pins.clear()
+	locked.clear()
 	drag_from = NONE
 	time = 0.0
 	rot = 0
-	board.place(SOURCE, &"source")
-	if n == 0:
-		targets = {Vector2i(7, 2): [0, 12]}
-	elif n == 1:
+	_fix(SOURCE, &"source")
+	targets = {Vector2i(7, 2): [0, 12]}
+	if n == 1:
 		targets = {Vector2i(7, 0): [0, 12], Vector2i(7, 5): [6, 18]}
 		for y in range(1, 5):
 			board.blocked[Vector2i(3, y)] = &"wall"
-	else:
+	elif n == 3:
 		targets = {Vector2i(7, 0): [12], Vector2i(7, 5): [6]}
+	elif n == 10:
+		for y in 6:
+			board.blocked[Vector2i(3, y)] = &"wall"
+		_fix(Vector2i(5, 2), &"cam")
+		_fix(Vector2i(6, 2), &"rod")
+	elif n == 11:
+		targets = {Vector2i(7, 2): [6, 18]}
+		for x in range(1, 5):
+			_fix(Vector2i(x, 2), &"gear")
+		_fix(Vector2i(6, 2), &"rod")
+	elif n == 12:
+		targets = {Vector2i(7, 2): [12]}
+		for x in [1, 3, 4]:
+			_fix(Vector2i(x, 2), &"gear")
+		_fix(Vector2i(5, 2), &"cam")
+		_fix(Vector2i(6, 2), &"rod")
 	for cell: Vector2i in targets:
 		board.blocked[cell] = &"bell" if cell.y < 3 else &"hammer"
 	_refresh()
