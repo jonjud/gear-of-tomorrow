@@ -19,25 +19,54 @@ var timeline := {}
 var hits := {}
 var won := false
 var playing := true
+var level := 0
+const NEXT := {0: 1, 1: 3, 3: 0}
+const GUIDE := {
+	0: ["TUTORIAL: Ring the bell!",
+		"Pass the power from the red gear to the bell.",
+		"Ring it on the beats with thick boxes.",
+		"",
+		"1) Press 1, place gears from B3 to E3",
+		"2) Press 2, place a cam on F3 (it pushes the rod)",
+		"3) Press 5, place a rod on G3",
+		"",
+		"Right click: remove    L: next level"],
+	1: ["LEVEL 1: Two sounds, taking turns",
+		"Ring the bell and the hammer on the thick boxes.",
+		"",
+		"1-5: pick a part    R: rotate before placing",
+		"Belt: place 2 pulleys (3), drag one to the other",
+		"Right click: remove    L: next level"],
+	3: ["LEVEL 2: Play once",
+		"Hammer first, then bell. Once per turn.",
+		"",
+		"Clutch (4): connects or cuts the power",
+		"Click the drum row: when the clutch is connected",
+		"Right click: remove    L: back to tutorial"],
+}
 
 func _ready() -> void:
 	position = Vector2(40, 40)
-	_load_level(1)
+	_load_level(0)
 
 func _load_level(n: int) -> void:
+	level = n
 	board = Board.new()
 	pins.clear()
 	drag_from = NONE
 	time = 0.0
+	rot = 0
 	board.place(SOURCE, &"source")
-	targets = {Vector2i(7, 0): [0, 12], Vector2i(7, 5): [6, 18]}
-	if n == 1:
+	if n == 0:
+		targets = {Vector2i(7, 2): [0, 12]}
+	elif n == 1:
+		targets = {Vector2i(7, 0): [0, 12], Vector2i(7, 5): [6, 18]}
 		for y in range(1, 5):
 			board.blocked[Vector2i(3, y)] = &"wall"
 	else:
 		targets = {Vector2i(7, 0): [12], Vector2i(7, 5): [6]}
-	board.blocked[Vector2i(7, 0)] = &"bell"
-	board.blocked[Vector2i(7, 5)] = &"hammer"
+	for cell: Vector2i in targets:
+		board.blocked[cell] = &"bell" if cell.y < 3 else &"hammer"
 	_refresh()
 
 func _process(delta: float) -> void:
@@ -54,7 +83,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_SPACE:
 			playing = not playing
 		elif event.keycode == KEY_L:
-			_load_level(3 if board.blocked.has(Vector2i(3, 1)) else 1)
+			_load_level(NEXT[level])
 	elif event is InputEventMouseButton:
 		var cell := Vector2i((get_local_mouse_position() / CELL).floor())
 		var m := get_local_mouse_position()
@@ -111,12 +140,10 @@ func _draw() -> void:
 	var beat_f := fposmod(time, SECONDS_PER_CYCLE) / SECONDS_PER_CYCLE * 24
 	var beat := int(beat_f)
 	
-
 	draw_rect(Rect2(Vector2.ZERO, Board.SIZE * CELL), Color("f3e9d2"))
 	for x in Board.SIZE.x:
 		for y in Board.SIZE.y:
 			draw_rect(Rect2(Vector2(x, y) * CELL, Vector2(CELL, CELL)), INK, false, 1.0)
-
 	for cell: Vector2i in board.blocked:
 		var pos := Vector2(cell) * CELL
 		if board.blocked[cell] == &"wall":
@@ -126,7 +153,6 @@ func _draw() -> void:
 		draw_circle(_center(cell), CELL * (0.45 if struck else 0.35), Color("ffd966") if struck else Color("a0703a"))
 		draw_rect(Rect2(pos + Vector2(0, CELL * 0.25), Vector2(8, CELL * 0.5)), INK)
 		_text(pos + Vector2(14, CELL - 6), board.blocked[cell])
-
 	var speeds: Dictionary = Simulator.solve(SOURCE, board.links()).speeds
 	for cell: Vector2i in board.parts:
 		var part: Dictionary = board.parts[cell]
@@ -138,7 +164,6 @@ func _draw() -> void:
 			color = Color("c8a24a")
 		var turned := cycle * _turned(24, cell) + lerpf(_turned(beat, cell), _turned(beat + 1, cell), beat_f - beat)
 		var axis := Vector2.RIGHT if part.rot % 2 == 0 else Vector2.DOWN
-
 		if part.type == &"clutch":
 			if not beat in pins:
 				color = Color("8a8a8a")
@@ -157,7 +182,6 @@ func _draw() -> void:
 	for b in 24:
 		draw_rect(Rect2(b * 24, DRUM_Y, 22, 22), INK, b in pins)
 	_text(Vector2(584, DRUM_Y + 16), "drum")
-
 	for belt in board.belts:
 		var a := _center(belt[0])
 		var b := _center(belt[1])
@@ -171,6 +195,8 @@ func _draw() -> void:
 			"1 gear  2 cam  3 pulley  4 clutch  5 rod  R rotate  |  %s  rot %d  |  beat %d" % [tool, rot, beat])
 	if won:
 		_text(Vector2(0, -12), "LEVEL COMPLETE!")
+	for i in GUIDE[level].size():
+		_text(Vector2(650, 20 + i * 26), GUIDE[level][i])
 
 func _text(pos: Vector2, text: String) -> void:
 	draw_string(ThemeDB.fallback_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, INK)
