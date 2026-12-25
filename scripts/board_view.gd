@@ -5,7 +5,9 @@ const SOURCE := Vector2i(0, 2)
 const NONE := Vector2i(-1, -1)
 const SECONDS_PER_CYCLE := 4.0
 const TOOLS := {KEY_1: &"gear", KEY_2: &"cam", KEY_3: &"pulley", KEY_4: &"clutch", KEY_5: &"rod"}
-const TARGETS := {Vector2i(7, 0): [0, 12], Vector2i(7, 5): [6, 18]}  # ระฆัง, ค้อน
+const DRUM_Y := 545
+var targets := {}
+var pins: Array = []
 const INK := Color("1f3a5f")
 
 var board := Board.new()
@@ -20,9 +22,20 @@ var playing := true
 
 func _ready() -> void:
 	position = Vector2(40, 40)
+	_load_level(1)
+
+func _load_level(n: int) -> void:
+	board = Board.new()
+	pins.clear()
+	drag_from = NONE
+	time = 0.0
 	board.place(SOURCE, &"source")
-	for y in range(1, 5):
-		board.blocked[Vector2i(3, y)] = &"wall"
+	targets = {Vector2i(7, 0): [0, 12], Vector2i(7, 5): [6, 18]}
+	if n == 1:
+		for y in range(1, 5):
+			board.blocked[Vector2i(3, y)] = &"wall"
+	else:
+		targets = {Vector2i(7, 0): [12], Vector2i(7, 5): [6]}
 	board.blocked[Vector2i(7, 0)] = &"bell"
 	board.blocked[Vector2i(7, 5)] = &"hammer"
 	_refresh()
@@ -40,8 +53,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			rot = (rot + 1) % 4
 		elif event.keycode == KEY_SPACE:
 			playing = not playing
+		elif event.keycode == KEY_L:
+			_load_level(3 if board.blocked.has(Vector2i(3, 1)) else 1)
 	elif event is InputEventMouseButton:
 		var cell := Vector2i((get_local_mouse_position() / CELL).floor())
+		var m := get_local_mouse_position()
+		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Rect2(0, DRUM_Y, 576, 22).has_point(m):
+			var b := int(m.x / 24)
+			if b in pins:
+				pins.erase(b)
+			else:
+				pins.append(b)
+			_refresh()
+			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if not event.pressed:
 				if drag_from != NONE:
@@ -50,17 +74,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif board.parts.get(cell, {}).get("type") == &"pulley":
 				drag_from = cell
 			else:
-				board.place(cell, tool, rot)
+				board.place(cell, tool, rot, 0 if tool == &"clutch" else -1)
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and cell != SOURCE:
 			board.remove(cell)
 		_refresh()
 
 # คำนวณใหม่ทุกครั้งที่กระดานเปลี่ยน
 func _refresh() -> void:
-	timeline = Timeline.run(SOURCE, board.links(), [])
+	timeline = Timeline.run(SOURCE, board.links(), [pins])
 	hits.clear()
 	var list := []
-	for target: Vector2i in TARGETS:
+	for target: Vector2i in targets:
 		var rod := target + Vector2i.LEFT
 		var cam := rod + Vector2i.LEFT
 		var r: Dictionary = board.parts.get(rod, {})
@@ -69,10 +93,11 @@ func _refresh() -> void:
 			continue
 		if c.get("type") != &"cam" or not timeline.history[0].has(cam):
 			continue
-		var t := {"cam": cam, "offset": c.rot * 6, "lobes": 2, "want": TARGETS[target]}
+		var t := {"cam": cam, "offset": c.rot * 6, "lobes": 2, "want": targets[target]}
 		list.append(t)
 		hits[target] = Cam.strikes(timeline.history, cam, t.offset, 2)
-	won = list.size() == TARGETS.size() and Contract.check(timeline, list).win
+	won = list.size() == targets.size() and Contract.check(timeline, list).win
+	
 
 func _turned(beat: int, cell: Vector2i) -> float:
 	var a: Array = timeline.history[beat].get(cell, [0, 1])
@@ -85,6 +110,7 @@ func _draw() -> void:
 	var cycle := int(time / SECONDS_PER_CYCLE)
 	var beat_f := fposmod(time, SECONDS_PER_CYCLE) / SECONDS_PER_CYCLE * 24
 	var beat := int(beat_f)
+	
 
 	draw_rect(Rect2(Vector2.ZERO, Board.SIZE * CELL), Color("f3e9d2"))
 	for x in Board.SIZE.x:
@@ -114,6 +140,8 @@ func _draw() -> void:
 		var axis := Vector2.RIGHT if part.rot % 2 == 0 else Vector2.DOWN
 
 		if part.type == &"clutch":
+			if not beat in pins:
+				color = Color("8a8a8a")
 			draw_line(center - axis * CELL * 0.5, center + axis * CELL * 0.5, color, 14.0)
 			draw_rect(Rect2(center - Vector2.ONE * CELL * 0.28, Vector2.ONE * CELL * 0.56), color)
 		elif part.type == &"rod":
@@ -126,6 +154,9 @@ func _draw() -> void:
 			elif part.type == &"pulley":
 				draw_arc(center, CELL * 0.25, 0, TAU, 32, INK, 6.0)
 	_draw_timeline(beat_f)
+	for b in 24:
+		draw_rect(Rect2(b * 24, DRUM_Y, 22, 22), INK, b in pins)
+	_text(Vector2(584, DRUM_Y + 16), "drum")
 
 	for belt in board.belts:
 		var a := _center(belt[0])
@@ -160,13 +191,13 @@ func _draw_gear(center: Vector2, angle: float, color: Color) -> void:
 func _draw_timeline(beat_f: float) -> void:
 	var top := Board.SIZE.y * CELL + 45
 	var y := top
-	for target: Vector2i in TARGETS:
+	for target: Vector2i in targets:
 		var got: Array = hits.get(target, [])
 		for b in 24:
 			var box := Rect2(b * 24, y, 22, 22)
 			if b in got:
-				draw_rect(box, Color("4f8a4f") if b in TARGETS[target] else Color("b03a3a"))
-			var wanted: bool = b in TARGETS[target]
+				draw_rect(box, Color("4f8a4f") if b in targets[target] else Color("b03a3a"))
+			var wanted: bool = b in targets[target]
 			draw_rect(box, INK, false, 4.0 if wanted else 1.0)
 		_text(Vector2(584, y + 16), board.blocked[target])
 		y += 30
