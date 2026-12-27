@@ -9,6 +9,7 @@ const DRUM_Y := 545
 var targets := {}
 var pins: Array = []
 const INK := Color("1f3a5f")
+const BEAT_SECONDS := SECONDS_PER_CYCLE / 24
 
 var board := Board.new()
 var time := 0.0
@@ -19,7 +20,10 @@ var timeline := {}
 var hits := {}
 var won := false
 var playing := true
+var players := {} #Audio player
+var last_beat := -1
 var level := 0
+var slow := false
 const NEXT := {0: 10, 10: 11, 11: 12, 12: 1, 1: 3, 3: 0}
 var locked: Array = []
 const GUIDE := {
@@ -61,6 +65,11 @@ const GUIDE := {
 
 func _ready() -> void:
 	position = Vector2(40, 40)
+	for type: StringName in [&"bell", &"hammer"]:
+		var p := AudioStreamPlayer.new()
+		p.stream = Sound.bell() if type == &"bell" else Sound.hammer()
+		add_child(p)
+		players[type] = p
 	_load_level(0)
 
 func _fix(cell: Vector2i, type: StringName) -> void:
@@ -75,6 +84,7 @@ func _load_level(n: int) -> void:
 	drag_from = NONE
 	time = 0.0
 	rot = 0
+	last_beat = -1
 	_fix(SOURCE, &"source")
 	targets = {Vector2i(7, 2): [0, 12]}
 	if n == 1:
@@ -105,7 +115,13 @@ func _load_level(n: int) -> void:
 
 func _process(delta: float) -> void:
 	if playing:
-		time += delta
+		time += delta * (0.25 if slow else 1.0)
+	var beat := int(fposmod(time, SECONDS_PER_CYCLE) / SECONDS_PER_CYCLE * 24)
+	if playing and beat != last_beat:
+		last_beat = beat
+		for cell: Vector2i in targets:
+			if beat in hits.get(cell, []):
+				players[board.blocked[cell]].play()
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -118,6 +134,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			playing = not playing
 		elif event.keycode == KEY_L:
 			_load_level(NEXT[level])
+		elif event.keycode == KEY_S:
+			slow = not slow
+		elif event.keycode == KEY_RIGHT:
+			_step(1)
+		elif event.keycode == KEY_LEFT:
+			_step(-1)
 	elif event is InputEventMouseButton:
 		var cell := Vector2i((get_local_mouse_position() / CELL).floor())
 		var m := get_local_mouse_position()
@@ -226,7 +248,7 @@ func _draw() -> void:
 		draw_line(_center(drag_from), get_local_mouse_position(), INK, 2.0)
 
 	_text(Vector2(0, Board.SIZE.y * CELL + 30),
-			"1 gear  2 cam  3 pulley  4 clutch  5 rod  R rotate  |  %s  rot %d  |  beat %d" % [tool, rot, beat])
+		"1 gear  2 cam  3 pulley  4 clutch  5 rod  R rotate  S slow  Space pause  arrows step  |  %s  rot %d  |  beat %d" % [tool, rot, beat])
 	if won:
 		_text(Vector2(0, -12), "LEVEL COMPLETE!")
 	for i in GUIDE[level].size():
@@ -262,3 +284,8 @@ func _draw_timeline(beat_f: float) -> void:
 		_text(Vector2(584, y + 16), board.blocked[target])
 		y += 30
 	draw_line(Vector2(beat_f * 24, top - 4), Vector2(beat_f * 24, y), Color("b03a3a"), 2.0)
+
+func _step(dir: int) -> void:
+	playing = false
+	var n := maxi(int(time / BEAT_SECONDS) + dir, 0)
+	time = n * BEAT_SECONDS + 0.001  # กันทศนิยมตกไปจังหวะก่อน
