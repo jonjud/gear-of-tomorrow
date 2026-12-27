@@ -46,6 +46,7 @@ const GUIDE := {
 		"Right click: remove    L: back to tutorial"],
 	10: ["LESSON: Belt",
 		"Gears can't pass the wall. A belt can.",
+		"Using X+Number as column+row",
 		"1) Press 3, place pulleys on B3 and E3",
 		"2) hold left mouse one of them and Drag from one pulley to the other"],
 	11: ["LESSON: Cam timing",
@@ -137,7 +138,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				drag_from = cell
 			else:
 				board.place(cell, tool, rot, 0 if tool == &"clutch" else -1)
-		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and cell != SOURCE:
+		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and not cell in locked:
 			board.remove(cell)
 		_refresh()
 
