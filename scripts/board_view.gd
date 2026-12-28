@@ -1,67 +1,37 @@
 extends Node2D
+# จอเกม: รับเมาส์ -> แก้ Board -> คำนวณใหม่ (_refresh) -> วาด (_draw)
 
 const CELL := 72
 const SOURCE := Vector2i(0, 2)
 const NONE := Vector2i(-1, -1)
-const SECONDS_PER_CYCLE := 4.0
-const TOOLS := {KEY_1: &"gear", KEY_2: &"cam", KEY_3: &"pulley", KEY_4: &"clutch", KEY_5: &"rod"}
-const DRUM_Y := 545
-var targets := {}
-var pins: Array = []
+const CYCLE := 4.0
+const BEAT := CYCLE / 24
 const INK := Color("1f3a5f")
-const BEAT_SECONDS := SECONDS_PER_CYCLE / 24
+const BRASS := Color("c8a24a")
+const GREY := Color("8a8a8a")
+const WOOD := Color("7a4a1f")
+const DRUM_Y := 575
+const RESTART := Rect2(620, 390, 130, 34)
+const NEXT := Rect2(760, 390, 130, 34)
 
-var board := Board.new()
-var time := 0.0
-var tool: StringName = &"gear"
+var board: Board
+var level := 0
+var data: Dictionary
+var locked: Array = []
+var pins: Array = []
+var tool: StringName
 var rot := 0
 var drag_from := NONE
 var timeline := {}
+var speeds := {}
 var hits := {}
+var status := ""
 var won := false
-var playing := true
-var players := {} #Audio player
+var time := 0.0
 var last_beat := -1
-var level := 0
+var playing := true
 var slow := false
-const NEXT := {0: 10, 10: 11, 11: 12, 12: 1, 1: 3, 3: 0}
-var locked: Array = []
-const GUIDE := {
-	0: ["TUTORIAL: Ring the bell!",
-		"Pass the power from the red gear to the bell.",
-		"Ring it on the beats with thick boxes.",
-		"",
-		"1) Press 1, place gears from B3 to E3",
-		"2) Press 2, place a cam on F3 (it pushes the rod)",
-		"3) Press 5, place a rod on G3",
-		"",
-		"Right click: remove    L: next level"],
-	1: ["LEVEL 1: Two sounds, taking turns",
-		"Ring the bell and the hammer on the thick boxes.",
-		"",
-		"1-5: pick a part    R: rotate before placing",
-		"Belt: place 2 pulleys (3), drag one to the other",
-		"Right click: remove    L: next level"],
-	3: ["LEVEL 2: Play once",
-		"Hammer first, then bell. Once per turn.",
-		"",
-		"Clutch (4): connects or cuts the power",
-		"Click the drum row: when the clutch is connected",
-		"Right click: remove    L: back to tutorial"],
-	10: ["LESSON: Belt",
-		"Gears can't pass the wall. A belt can.",
-		"Using X+Number as column+row",
-		"1) Press 3, place pulleys on B3 and E3",
-		"2) hold left mouse one of them and Drag from one pulley to the other"],
-	11: ["LESSON: Cam timing",
-		"The cam decides WHEN the bell rings.",
-		"Press 2, then R to turn it. Place it on F3.",
-		"Wrong timing? Right click it and try again."],
-	12: ["LESSON: Clutch",
-		"Ring only ONCE per turn.",
-		"1) Press 4, place the clutch on C3",
-		"2) Click the first 12 boxes of the drum row"],
-}
+var players := {}
 
 func _ready() -> void:
 	position = Vector2(40, 40)
@@ -72,220 +42,398 @@ func _ready() -> void:
 		players[type] = p
 	_load_level(0)
 
+# ---------- ด่าน ----------
+func _load_level(n: int) -> void:
+	level = n
+	data = Levels.ALL[n]
+	board = Board.new()
+	pins = [[], [], [], []]
+	locked = []
+	tool = data.tools[0]
+	rot = 0
+	time = 0.0
+	last_beat = -1
+	drag_from = NONE
+	playing = true
+	_fix(SOURCE, &"source")
+	for f: Array in data.get("fixed", []):
+		_fix(Vector2i(f[0], f[1]), f[2])
+	for y: int in data.get("wall", []):
+		board.blocked[Vector2i(3, y)] = &"wall"
+	for cell: Vector2i in data.targets:
+		board.blocked[cell] = &"fan" if data.get("fans", {}).has(cell) else &"dial" if cell in data.get("dials", []) else (&"bell" if cell.y < 3 else &"hammer")
+	_refresh()
+
 func _fix(cell: Vector2i, type: StringName) -> void:
 	board.place(cell, type)
 	locked.append(cell)
 
-func _load_level(n: int) -> void:
-	level = n
-	board = Board.new()
-	pins.clear()
-	locked.clear()
-	drag_from = NONE
-	time = 0.0
-	rot = 0
-	last_beat = -1
-	_fix(SOURCE, &"source")
-	targets = {Vector2i(7, 2): [0, 12]}
-	if n == 1:
-		targets = {Vector2i(7, 0): [0, 12], Vector2i(7, 5): [6, 18]}
-		for y in range(1, 5):
-			board.blocked[Vector2i(3, y)] = &"wall"
-	elif n == 3:
-		targets = {Vector2i(7, 0): [12], Vector2i(7, 5): [6]}
-	elif n == 10:
-		for y in 6:
-			board.blocked[Vector2i(3, y)] = &"wall"
-		_fix(Vector2i(5, 2), &"cam")
-		_fix(Vector2i(6, 2), &"rod")
-	elif n == 11:
-		targets = {Vector2i(7, 2): [6, 18]}
-		for x in range(1, 5):
-			_fix(Vector2i(x, 2), &"gear")
-		_fix(Vector2i(6, 2), &"rod")
-	elif n == 12:
-		targets = {Vector2i(7, 2): [12]}
-		for x in [1, 3, 4]:
-			_fix(Vector2i(x, 2), &"gear")
-		_fix(Vector2i(5, 2), &"cam")
-		_fix(Vector2i(6, 2), &"rod")
-	for cell: Vector2i in targets:
-		board.blocked[cell] = &"bell" if cell.y < 3 else &"hammer"
-	_refresh()
-
-func _process(delta: float) -> void:
-	if playing:
-		time += delta * (0.25 if slow else 1.0)
-	var beat := int(fposmod(time, SECONDS_PER_CYCLE) / SECONDS_PER_CYCLE * 24)
-	if playing and beat != last_beat:
-		last_beat = beat
-		for cell: Vector2i in targets:
-			if beat in hits.get(cell, []):
-				players[board.blocked[cell]].play()
-	queue_redraw()
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if TOOLS.has(event.keycode):
-			tool = TOOLS[event.keycode]
-		elif event.keycode == KEY_R:
-			rot = (rot + 1) % 4
-		elif event.keycode == KEY_SPACE:
-			playing = not playing
-		elif event.keycode == KEY_L:
-			_load_level(NEXT[level])
-		elif event.keycode == KEY_S:
-			slow = not slow
-		elif event.keycode == KEY_RIGHT:
-			_step(1)
-		elif event.keycode == KEY_LEFT:
-			_step(-1)
-	elif event is InputEventMouseButton:
-		var cell := Vector2i((get_local_mouse_position() / CELL).floor())
-		var m := get_local_mouse_position()
-		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Rect2(0, DRUM_Y, 576, 22).has_point(m):
-			var b := int(m.x / 24)
-			if b in pins:
-				pins.erase(b)
-			else:
-				pins.append(b)
-			_refresh()
-			return
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			if not event.pressed:
-				if drag_from != NONE:
-					board.add_belt(drag_from, cell)
-				drag_from = NONE
-			elif board.parts.get(cell, {}).get("type") == &"pulley":
-				drag_from = cell
-			else:
-				board.place(cell, tool, rot, 0 if tool == &"clutch" else -1)
-		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and not cell in locked:
-			board.remove(cell)
-		_refresh()
-
-# คำนวณใหม่ทุกครั้งที่กระดานเปลี่ยน
+# ---------- คำนวณ ----------
 func _refresh() -> void:
-	timeline = Timeline.run(SOURCE, board.links(), [pins])
+	var links := board.links()
+	timeline = Timeline.run(SOURCE, links, pins)
+	speeds = Simulator.solve(SOURCE, links).speeds
 	hits.clear()
 	var list := []
-	for target: Vector2i in targets:
+	var problems: Array[String] = []
+	for target: Vector2i in data.targets:
+		var label := String(board.blocked[target]).capitalize()
 		var rod := target + Vector2i.LEFT
 		var cam := rod + Vector2i.LEFT
 		var r: Dictionary = board.parts.get(rod, {})
 		var c: Dictionary = board.parts.get(cam, {})
-		if r.get("type") != &"rod" or r.rot % 2 != 0:
-			continue
-		if c.get("type") != &"cam" or not timeline.history[0].has(cam):
-			continue
-		var t := {"cam": cam, "offset": c.rot * 6, "lobes": 2, "want": targets[target]}
-		list.append(t)
-		hits[target] = Cam.strikes(timeline.history, cam, t.offset, 2)
-	won = list.size() == targets.size() and Contract.check(timeline, list).win
-	
+		if board.blocked[target] == &"fan":  # วัดว่าหมุนรวมกี่หน่วยต่อรอบ (24 = 1 รอบ)
+			var end: Array = timeline.history[24].get(rod, [0, 1])
+			var got_turn : float = float(end[0]) / end[1]
+			if not speeds.has(rod):
+				problems.append("Fan: the part on its left gets no power.")
+			elif got_turn != data.fans[target]:
+				problems.append("Fan: turns %s per cycle, wanted %s." % [got_turn / 24.0, data.fans[target] / 24.0])
+		elif board.blocked[target] == &"dial":  # เจนีวาติดหน้าปัดเลย ไม่ใช้ก้าน
+			cam = rod
+			if board.parts.get(cam, {}).get("type") != &"geneva" or not speeds.has(cam):
+				problems.append("Dial: needs a powered geneva on its left.")
+				continue
+			var g := {"cam": cam, "offset": board.parts[cam].rot * 6, "lobes": 1, "want": data.targets[target]}
+			list.append(g)
+			hits[target] = Cam.strikes(timeline.history, cam, g.offset, 1)
+			if hits[target] != g.want:
+				problems.append("Dial: steps on %s, wanted %s." % [hits[target], g.want])
+		elif r.get("type") != &"rod" or r.rot % 2 != 0:
+			problems.append(label + ": needs a flat rod on its left.")
+		elif c.get("type") not in [&"cam", &"cam1"]:
+			problems.append(label + ": needs a cam left of the rod.")
+		elif not speeds.has(cam) or not timeline.history[0].has(cam):
+			problems.append(label + ": the cam gets no power.")
+		else:
+			var lobes := 1 if c.type == &"cam1" else 2
+			var t := {"cam": cam, "offset": c.rot * 6, "lobes": lobes, "want": data.targets[target]}
+			list.append(t)
+			hits[target] = Cam.strikes(timeline.history, cam, t.offset, lobes)
+			var got: Array = hits[target].duplicate()
+			got.sort()
+			if got != data.targets[target]:
+				problems.append("%s: hits on %s, wanted %s." % [label, got, data.targets[target]])
+	won = problems.is_empty() and Contract.check(timeline, list).win
+	for cell: Vector2i in board.parts:
+		if board.parts[cell].type == &"clutch" and board.parts[cell].row == Board.NO_LEVER:
+			problems.push_front("A clutch has no control rod: drag from the drum to it.")
+	if not timeline.jam_beats.is_empty():
+		won = false
+	if won:
+		status = "SOLVED!"
+	elif not timeline.jam_beats.is_empty():
+		status = "Jammed: two paths disagree."
+	elif problems.is_empty():
+		status = "The cam does not end where it started."
+	else:
+		status = problems[0]
+
+# ---------- อินพุต ----------
+func _process(delta: float) -> void:
+	if playing:
+		time += delta * (0.25 if slow else 1.0)
+	var beat := int(fposmod(time, CYCLE) / BEAT)
+	if beat != last_beat:
+		last_beat = beat
+		for cell: Vector2i in hits:
+			if beat in hits[cell]:
+				players.get(board.blocked[cell], players[&"hammer"]).play()
+	queue_redraw()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_R: rot = (rot + 1) % 4
+			KEY_SPACE: playing = not playing
+			KEY_S: slow = not slow
+			KEY_RIGHT: _step(1)
+			KEY_LEFT: _step(-1)
+			KEY_L: _load_level((level + 1) % Levels.ALL.size())
+			_:
+				var i: int = event.keycode - KEY_1
+				if i >= 0 and i < data.tools.size():
+					tool = data.tools[i]
+	elif event is InputEventMouseButton:
+		_mouse(event)
+
+func _mouse(event: InputEventMouseButton) -> void:
+	var m := get_local_mouse_position()
+	var cell := Vector2i((m / CELL).floor())
+	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		var owned := board.owner_of(cell)
+		if owned != NONE and not owned in locked:
+			board.remove(owned)
+			_refresh()
+		return
+	if event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if not event.pressed:  # ปล่อยเมาส์ = จบการลาก
+		if drag_from != NONE and cell != drag_from:
+			if board.parts.get(drag_from, {}).get("type") == &"drum":
+				board.add_lever(cell)
+			else:
+				board.add_belt(drag_from, cell)
+			_refresh()
+		drag_from = NONE
+		return
+	for i in data.tools.size():
+		if _tool_rect(i).has_point(m):
+			tool = data.tools[i]
+			return
+	if RESTART.has_point(m):
+		_load_level(level)
+	elif NEXT.has_point(m) and won:
+		_load_level((level + 1) % Levels.ALL.size())
+	elif _has_drum() and Rect2(0, DRUM_Y, 576, 66).has_point(m):
+		var row: Array = pins[int((m.y - DRUM_Y) / 22)]
+		var b := int(m.x / 24)
+		if b in row:
+			row.erase(b)
+		else:
+			row.append(b)
+		_refresh()
+	elif board.parts.get(cell, {}).get("type") in [&"pulley", &"drum", &"bevel", &"sprocket"]:
+		drag_from = cell
+	else:
+		board.place(cell, tool, rot)
+		_refresh()
+
+func _step(dir: int) -> void:
+	playing = false
+	time = maxi(int(time / BEAT) + dir, 0) * BEAT + 0.001
+
+func _has_drum() -> bool:
+	return &"drum" in data.tools or board.drum_cell() != NONE
+
+func _tool_rect(i: int) -> Rect2:
+	return Rect2(i * 82, 442, 78, 32)
+
+# ---------- วาด ----------
+func _center(cell: Vector2i) -> Vector2:
+	return (Vector2(cell) + Vector2(0.5, 0.5)) * CELL
 
 func _turned(beat: int, cell: Vector2i) -> float:
 	var a: Array = timeline.history[beat].get(cell, [0, 1])
 	return float(a[0]) / a[1]
 
-func _center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * CELL
-
 func _draw() -> void:
-	var cycle := int(time / SECONDS_PER_CYCLE)
-	var beat_f := fposmod(time, SECONDS_PER_CYCLE) / SECONDS_PER_CYCLE * 24
-	var beat := int(beat_f)
-	
+	var beat_f := fposmod(time, CYCLE) / BEAT
+	_draw_board(int(beat_f))
+	for cell: Vector2i in board.parts:
+		_draw_part(cell, beat_f)
+	_draw_links()
+	_draw_tools()
+	_draw_timeline(beat_f)
+	_draw_panel()
+	_draw_guide()
+
+func _draw_board(beat: int) -> void:
 	draw_rect(Rect2(Vector2.ZERO, Board.SIZE * CELL), Color("f3e9d2"))
 	for x in Board.SIZE.x:
+		_text(Vector2(x * CELL + 32, -8), "ABCDEFGH"[x])
 		for y in Board.SIZE.y:
-			draw_rect(Rect2(Vector2(x, y) * CELL, Vector2(CELL, CELL)), INK, false, 1.0)
+			draw_rect(Rect2(x * CELL, y * CELL, CELL, CELL), INK, false, 1.0)
+	for y in Board.SIZE.y:
+		_text(Vector2(-18, y * CELL + 42), str(y + 1))
 	for cell: Vector2i in board.blocked:
 		var pos := Vector2(cell) * CELL
 		if board.blocked[cell] == &"wall":
 			draw_rect(Rect2(pos, Vector2(CELL, CELL)), Color("5b4a3a"))
 			continue
 		var struck: bool = beat in hits.get(cell, [])
-		draw_circle(_center(cell), CELL * (0.45 if struck else 0.35), Color("ffd966") if struck else Color("a0703a"))
-		draw_rect(Rect2(pos + Vector2(0, CELL * 0.25), Vector2(8, CELL * 0.5)), INK)
-		_text(pos + Vector2(14, CELL - 6), board.blocked[cell])
-	var speeds: Dictionary = Simulator.solve(SOURCE, board.links()).speeds
-	for cell: Vector2i in board.parts:
-		var part: Dictionary = board.parts[cell]
-		var center := _center(cell)
-		var color := Color("8a8a8a")
-		if cell == SOURCE:
-			color = Color("7a2e2e")
-		elif speeds.has(cell):
-			color = Color("c8a24a")
-		var turned := cycle * _turned(24, cell) + lerpf(_turned(beat, cell), _turned(beat + 1, cell), beat_f - beat)
-		var axis := Vector2.RIGHT if part.rot % 2 == 0 else Vector2.DOWN
-		if part.type == &"clutch":
-			if not beat in pins:
-				color = Color("8a8a8a")
-			draw_line(center - axis * CELL * 0.5, center + axis * CELL * 0.5, color, 14.0)
-			draw_rect(Rect2(center - Vector2.ONE * CELL * 0.28, Vector2.ONE * CELL * 0.56), color)
-		elif part.type == &"rod":
-			draw_line(center - axis * CELL * 0.5, center + axis * CELL * 0.5, Color("7a4a1f"), 10.0)
-		else:
-			_draw_gear(center, (cell.x + cell.y) % 2 * PI / 8 + TAU * turned / 24, color)
+		if board.blocked[cell] == &"fan":
+			var left := cell + Vector2i.LEFT
+			var spin := TAU * (int(time / CYCLE) * _turned(24, left) + _turned(beat, left)) / 24
+			for i in 3:
+				draw_line(_center(cell), _center(cell) + Vector2.from_angle(spin + i * TAU / 3) * 30, WOOD, 12.0)
+			_text(pos + Vector2(4, CELL - 4), "fan x%s" % (data.fans[cell] / 24.0))
+			continue
+		if board.blocked[cell] == &"dial":
+			var turn: float = int(time / CYCLE) * hits.get(cell, []).size()
+			for h: int in hits.get(cell, []):
+				turn += clampf((fposmod(time, CYCLE) / BEAT - h) / 6.0, 0.0, 1.0)
+			for i in 4:
+				var arm := Vector2.from_angle((turn + i) * PI / 2) * 30
+				draw_line(_center(cell), _center(cell) + arm, WOOD, 8.0)
+			_text(pos + Vector2(8, CELL - 4), "dial")
+			continue
+		draw_circle(_center(cell), CELL * (0.45 if struck else 0.33), Color("ffd966") if struck else WOOD)
+		_text(pos + Vector2(8, CELL - 4), board.blocked[cell])
+
+func _draw_part(cell: Vector2i, beat_f: float) -> void:
+	var part: Dictionary = board.parts[cell]
+	var size: int = part.size
+	var c := (Vector2(cell) + Vector2.ONE * size / 2.0) * CELL
+	var beat := int(beat_f)
+	var color := Color("7a2e2e") if cell == SOURCE else (BRASS if speeds.has(cell) else GREY)
+	var turned := int(time / CYCLE) * _turned(24, cell) + lerpf(_turned(beat, cell), _turned(beat + 1, cell), beat_f - beat)
+	var axis := Vector2.RIGHT if part.rot % 2 == 0 else Vector2.DOWN
+	match part.type:
+		&"rod":
+			draw_line(c - axis * 36, c + axis * 36, WOOD, 10.0)
+		&"clutch", &"rev":
+			if part.type == &"clutch" and not beat in pins[part.row]:
+				color = GREY
+			draw_line(c - axis * 36, c + axis * 36, color, 14.0)
+			draw_rect(Rect2(c - Vector2(20, 20), Vector2(40, 40)), color)
+			if part.type == &"rev":
+				_text(c + Vector2(-8, 6), "<>", INK, 18)
+		&"drum":
+			draw_circle(c, 29, WOOD)
+			for i in 6:
+				draw_circle(c + Vector2.from_angle(i * TAU / 6 + TAU * beat_f / 24) * 18, 4, Color.WHITE)
+		_:
+			var angle := (cell.x + cell.y) % 2 * PI / 8 + TAU * turned / 24
+			for i in 8 * size:
+				draw_line(c, c + Vector2.from_angle(angle + i * TAU / (8 * size)) * (36 * size + 4), color, 9.0)
+			draw_circle(c, 36 * size - 5, color)
+			draw_line(c, c + Vector2.from_angle(angle) * (36 * size - 8), INK, 3.0)
+			var tip := Vector2.from_angle(TAU * (part.rot * 6 + turned) / 24) * 32
 			if part.type == &"cam":
-				var lobe := Vector2.from_angle(TAU * (part.rot * 6 + turned) / 24) * CELL * 0.45
-				draw_line(center - lobe, center + lobe, Color("7a4a1f"), 16.0)
+				draw_line(c - tip, c + tip, WOOD, 16.0)
+			elif part.type == &"cam1":
+				draw_line(c, c + tip, WOOD, 16.0)
+			elif part.type == &"geneva":
+				draw_arc(c, 24, 0, TAU, 32, WOOD, 4.0)
+				draw_circle(c + tip * 0.75, 9, WOOD)
 			elif part.type == &"pulley":
-				draw_arc(center, CELL * 0.25, 0, TAU, 32, INK, 6.0)
-	_draw_timeline(beat_f)
-	for b in 24:
-		draw_rect(Rect2(b * 24, DRUM_Y, 22, 22), INK, b in pins)
-	_text(Vector2(584, DRUM_Y + 16), "drum")
+				draw_arc(c, 18, 0, TAU, 32, INK, 6.0)
+			if part.type in [&"comp", &"worm"]:  # ลูกศร = ด้านออกพิเศษ
+				var out := Vector2.from_angle(part.rot * PI / 2) * 30
+				draw_line(c, c + out, Color("7a2e2e"), 8.0)
+				draw_circle(c + out, 7, Color("7a2e2e"))
+				_text(c + Vector2(-16, -12), "x2" if part.type == &"comp" else "1:8")
+			elif part.type == &"bevel":
+				draw_rect(Rect2(c - Vector2(13, 13), Vector2(26, 26)), INK, false, 5.0)
+			elif part.type == &"sprocket":
+				draw_arc(c, 16, 0, TAU, 8, INK, 6.0)
+			draw_circle(c, 5, INK)
+
+func _draw_links() -> void:
 	for belt in board.belts:
 		var a := _center(belt[0])
 		var b := _center(belt[1])
-		var side := (b - a).normalized().orthogonal() * CELL * 0.25
-		for s in [side, -side]:
+		var side := (b - a).normalized().orthogonal() * 18
+		for s: Vector2 in [side, -side]:
 			draw_line(a + s, b + s, Color(0.3, 0.18, 0.1, 0.7), 5.0)
+	for l in board.levers:
+		var at := _center(board.drum_cell())
+		for cell: Vector2i in l.cells:
+			draw_line(at, _center(cell), Color(0.1, 0.4, 0.4, 0.8), 4.0)
+			at = _center(cell)
+		_text(at + Vector2(8, -8), str(board.parts[l.clutch].row + 1))
 	if drag_from != NONE:
 		draw_line(_center(drag_from), get_local_mouse_position(), INK, 2.0)
 
-	_text(Vector2(0, Board.SIZE.y * CELL + 30),
-		"1 gear  2 cam  3 pulley  4 clutch  5 rod  R rotate  S slow  Space pause  arrows step  |  %s  rot %d  |  beat %d" % [tool, rot, beat])
-	if won:
-		_text(Vector2(0, -12), "LEVEL COMPLETE!")
-	for i in GUIDE[level].size():
-		_text(Vector2(650, 20 + i * 26), GUIDE[level][i])
-
-func _text(pos: Vector2, text: String) -> void:
-	draw_string(ThemeDB.fallback_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, INK)
-
-func _draw_gear(center: Vector2, angle: float, color: Color) -> void:
-	for i in 8:
-		var a := angle + i * TAU / 8
-		draw_colored_polygon(PackedVector2Array([
-			center + Vector2.from_angle(a - 0.17) * CELL * 0.42,
-			center + Vector2.from_angle(a - 0.09) * CELL * 0.57,
-			center + Vector2.from_angle(a + 0.09) * CELL * 0.57,
-			center + Vector2.from_angle(a + 0.17) * CELL * 0.42,
-		]), color)
-	draw_circle(center, CELL * 0.43, color)
-	draw_line(center, center + Vector2.from_angle(angle) * CELL * 0.35, INK, 4.0)
-	draw_circle(center, CELL * 0.08, INK)
+func _draw_tools() -> void:
+	for i in data.tools.size():
+		var r := _tool_rect(i)
+		var on: bool = tool == data.tools[i]
+		draw_rect(r, BRASS if on else Color("f3e9d2"))
+		draw_rect(r, INK, false, 2.0)
+		_text(r.position + Vector2(8, 21), "%d %s" % [i + 1, data.tools[i]])
 
 func _draw_timeline(beat_f: float) -> void:
-	var top := Board.SIZE.y * CELL + 45
-	var y := top
-	for target: Vector2i in targets:
-		var got: Array = hits.get(target, [])
+	var y := 490
+	for target: Vector2i in data.targets:
+		if board.blocked[target] == &"fan":
+			continue
 		for b in 24:
 			var box := Rect2(b * 24, y, 22, 22)
-			if b in got:
-				draw_rect(box, Color("4f8a4f") if b in targets[target] else Color("b03a3a"))
-			var wanted: bool = b in targets[target]
-			draw_rect(box, INK, false, 4.0 if wanted else 1.0)
-		_text(Vector2(584, y + 16), board.blocked[target])
+			var wanted: bool = b in data.targets[target]
+			if b in hits.get(target, []):
+				draw_rect(box, Color("4f8a4f") if wanted else Color("b03a3a"))
+			draw_rect(box, Color.WHITE if wanted else GREY, false, 3.0 if wanted else 1.0)
+		_text(Vector2(584, y + 16), board.blocked[target], Color.WHITE)
 		y += 30
-	draw_line(Vector2(beat_f * 24, top - 4), Vector2(beat_f * 24, y), Color("b03a3a"), 2.0)
+	draw_line(Vector2(beat_f * 24, 486), Vector2(beat_f * 24, y), Color("ff5050"), 2.0)
+	if _has_drum():
+		for row in 3:
+			for b in 24:
+				draw_rect(Rect2(b * 24, DRUM_Y + row * 22, 22, 20), BRASS, b in pins[row])
+			_text(Vector2(584, DRUM_Y + row * 22 + 15), "drum row %d" % (row + 1), Color.WHITE)
 
-func _step(dir: int) -> void:
-	playing = false
-	var n := maxi(int(time / BEAT_SECONDS) + dir, 0)
-	time = n * BEAT_SECONDS + 0.001  # กันทศนิยมตกไปจังหวะก่อน
+func _draw_panel() -> void:
+	_text(Vector2(620, 16), "%s   (%d/%d)" % [data.title, level + 1, Levels.ALL.size()], Color.WHITE, 22)
+	draw_multiline_string(ThemeDB.fallback_font, Vector2(620, 56), data.text,
+			HORIZONTAL_ALIGNMENT_LEFT, 540, 16, -1)
+	_text(Vector2(620, 300), "Goal: hit on the white boxes.", Color.WHITE)
+	var i := _current_step()
+	var msg := status
+	if i >= 0 and not won:
+		msg = "STEP %d/%d: %s" % [i + 1, data.steps.size(), _hint(data.steps[i])]
+	draw_multiline_string(ThemeDB.fallback_font, Vector2(620, 340), msg,
+			HORIZONTAL_ALIGNMENT_LEFT, 540, 20, -1, Color("7fd07f") if won else Color("ffd966"))
+	_text(Vector2(620, 276), data.zone, Color("ffd966"), 18)
+	for pair: Array in [[RESTART, "Restart", true], [NEXT, "Next level", won]]:
+		draw_rect(pair[0], BRASS if pair[2] else GREY)
+		_text(pair[0].position + Vector2(20, 23), pair[1])
+	_text(Vector2(620, 460), "Left click: place   Right click: remove   R: turn (now %d)\nSpace: pause   S: slow   Arrows: step   L: skip" % (rot * 90), Color.WHITE)
+
+func _text(pos: Vector2, text: String, color := INK, size := 14) -> void:
+	draw_multiline_string(ThemeDB.fallback_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, -1, color)
+
+# ---------- tutorial แบบวางตามเงา ----------
+func _current_step() -> int:
+	var steps: Array = data.get("steps", [])
+	for i in steps.size():
+		if not _step_done(steps[i]):
+			return i
+	return -1
+
+# ชิ้นที่หมุนแล้วมีผล: มีกี่ท่าที่ต่างกัน
+func _turns(type: StringName) -> int:
+	if type in [&"cam1", &"geneva", &"comp", &"worm"]:
+		return 4
+	return 2 if type in [&"cam", &"rod", &"clutch", &"rev"] else 1
+
+func _step_done(s: Array) -> bool:
+	match s[0]:
+		"belt":
+			return [s[1], s[2]] in board.belts or [s[2], s[1]] in board.belts
+		"lever":
+			return board.parts.get(s[2], {}).get("row", Board.NO_LEVER) != Board.NO_LEVER
+		"pins":
+			var p: Array = pins[0].duplicate()
+			p.sort()
+			return p == range(12)
+	var part: Dictionary = board.parts.get(s[2], {})
+	return part.get("type") == s[1] and part.rot % _turns(s[1]) == s[3] % _turns(s[1])
+
+func _name(cell: Vector2i) -> String:
+	return "ABCDEFGH"[cell.x] + str(cell.y + 1)
+
+func _hint(s: Array) -> String:
+	match s[0]:
+		"belt", "lever":
+			return "Hold the mouse on %s and drag to %s." % [_name(s[1]), _name(s[2])]
+		"pins":
+			return "Fill only the first 12 boxes of drum row 1."
+	if board.parts.has(s[2]):
+		return "Right click %s to remove it." % _name(s[2])
+	if tool != s[1]:
+		return "Press %d to pick the %s." % [data.tools.find(s[1]) + 1, s[1]]
+	if rot % _turns(s[1]) != s[3] % _turns(s[1]):
+		return "Press R until turn shows %d." % (s[3] * 90)
+	return "Click %s to place the %s." % [_name(s[2]), s[1]]
+
+func _draw_guide() -> void:
+	var i := _current_step()
+	if i < 0 or won:
+		return
+	var s: Array = data.steps[i]
+	var glow := Color(0.2, 0.8, 0.3, 0.35 + 0.25 * sin(Time.get_ticks_msec() / 150.0))
+	match s[0]:
+		"belt", "lever":
+			draw_line(_center(s[1]), _center(s[2]), glow, 10.0)
+			for cell: Vector2i in [s[1], s[2]]:
+				draw_circle(_center(cell), 30, glow)
+		"pins":
+			draw_rect(Rect2(0, DRUM_Y, 288, 22), glow)
+		_:
+			var n: int = {&"gear2": 2, &"gear3": 3}.get(s[1], 1)
+			draw_rect(Rect2(Vector2(s[2]) * CELL, Vector2.ONE * CELL * n), glow)
+			_text(Vector2(s[2]) * CELL + Vector2(8, 40), s[1], INK, 18)
+			if tool != s[1]:
+				draw_rect(_tool_rect(data.tools.find(s[1])), glow)

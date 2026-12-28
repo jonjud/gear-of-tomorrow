@@ -12,7 +12,14 @@ static func run(source: Vector2i, links: Array[Link], pins: Array) -> Dictionary
 		var active: Array[Link] = []
 		for link in links:
 			if link.clutch_row == -1 or beat in pins[link.clutch_row]:
-				active.append(link)
+				var used := link
+				if link.flip_row >= 0 and beat in pins[link.flip_row]:
+					used = Link.new()
+					used.a = link.a
+					used.b = link.b
+					used.ratio_num = -link.ratio_num
+					used.ratio_den = link.ratio_den
+				active.append(used)
 		var result := Simulator.solve(source, active)
 		if result.jammed:
 			jam_beats.append(beat)
