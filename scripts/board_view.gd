@@ -35,7 +35,8 @@ var speeds := {}
 var hits := {}
 var ghost := {}     # เฉลยของด่านใบพัด ไว้วาดเงาตัวอย่าง
 var status := ""
-var score_text := ""
+var now_score := {}   # คะแนนของเครื่องที่ชนะอยู่ตอนนี้
+var record := false
 var won := false
 var time := 0.0
 var last_beat := -1
@@ -93,6 +94,8 @@ func _load_level(n: int) -> void:
 	painting = -1
 	playing = true
 	won = false
+	record = false
+	timeline = {}
 	_make_ghost()
 	_refresh()
 	_save_progress()
@@ -186,11 +189,16 @@ func _refresh() -> void:
 		status = problems[0]
 	if not timeline.jam_beats.is_empty() and not was_jammed:
 		_play("jam")
-	score_text = ""
+	now_score = {}
+	if not was_won:
+		record = false
 	if won:
-		var now := Score.of(board, locked, speeds)
-		var best := Score.save_best(data.title, now)
-		score_text = t("score") % [now.cost, best.cost, now.area, best.area, now.friction, best.friction]
+		now_score = Score.of(board, locked, speeds)
+		var old := Score.load_best(data.title)
+		for key: String in old:
+			if now_score[key] < old[key] - 0.001:
+				record = true
+		Score.save_best(data.title, now_score)
 		if not was_won:
 			_play("complete")
 			reached = maxi(reached, mini(level + 1, Levels.ALL.size() - 1))
@@ -363,7 +371,7 @@ func _tool_rect(i: int) -> Rect2:
 	return Rect2(40 + i * 80, TRAY_Y, 74, 72)
 
 func _pip(i: int) -> Rect2:
-	return Rect2(680 + i * 22, 64, 16, 10)
+	return Rect2(680 + i * 17, 64, 13, 10)
 
 # ชิ้นที่หมุนแล้วมีผล: มีกี่ท่าที่ต่างกัน
 func _turns(type: StringName) -> int:
@@ -432,6 +440,11 @@ func _draw_header() -> void:
 	_text(Vector2(680, 44), "%d / %d  ·  %s" % [level + 1, Levels.ALL.size(), t(data.zone)], 20)
 	for i in Levels.ALL.size():
 		draw_rect(_pip(i), ArtKit.BRASS if i == level else ArtKit.INK if i <= reached else ArtKit.GREY)
+		var p: Dictionary = Levels.ALL[i]
+		if p.has("par"):  # จุดดาวใต้ด่านปริศนา
+			var got := Score.stars(Score.load_best(p.title), p.par)
+			for k in 3:
+				draw_circle(_pip(i).position + Vector2(2 + k * 4.5, 14), 2.0, ArtKit.GOLD if got[k] else Color(ArtKit.GREY, 0.6))
 	_button(LANG, "EN" if lang == 0 else "ไทย", ArtKit.PAPER, 15)
 
 func _draw_board(beat: int) -> void:
@@ -631,9 +644,7 @@ func _draw_footer() -> void:
 		msg = t("yours")
 	var color := ArtKit.GREEN if won else ArtKit.RED if not timeline.jam_beats.is_empty() else ArtKit.INK
 	_text(Vector2(680, 572), msg, 26 if i >= 0 or won else 19, color)
-	_text(Vector2(680, 598), score_text, 14, ArtKit.GREEN)
-	if won and level >= 2:
-		_text(Vector2(680, 620), t("better"), 14)
+	_draw_stars()
 	if level >= 2:  # สองด่านแรกไม่มีปุ่มให้สับสน
 		_button(RESTART, t("again"), ArtKit.PAPER)
 		_button(PLAY, t("pause" if playing else "play"), ArtKit.PAPER)
@@ -643,6 +654,35 @@ func _draw_footer() -> void:
 		var pulse := 3.0 + 3.0 * sin(Time.get_ticks_msec() / 200.0)
 		draw_rect(NEXT.grow(pulse), Color(ArtKit.GREEN, 0.35))
 		_button(NEXT, t("next" if level < Levels.ALL.size() - 1 else "first"), ArtKit.GREEN, 26, Color.WHITE)
+
+# เป้าดาว 3 แกน โชว์ตั้งแต่ก่อนแก้ได้ ให้รู้ว่ายังทำได้ดีกว่านี้
+func _draw_stars() -> void:
+	if not data.has("par"):
+		return
+	var best := Score.load_best(data.title)
+	var got := Score.stars(best, data.par)
+	for i in 3:
+		var key: String = ["cost", "area", "friction"][i]
+		var y := 594.0 + i * 18
+		_star(Vector2(687, y - 5), got[i])
+		_text(Vector2(700, y), t("star_row") % [t(key), _num(now_score.get(key)), _num(best.get(key)), _num(data.par[i])], 14,
+			ArtKit.GREEN if got[i] else ArtKit.INK)
+	if won and (record or not got.has(false)):
+		_text(Vector2(1010, 614), t("all_stars" if not got.has(false) else "record"), 16, ArtKit.RED)
+
+func _num(v: Variant) -> String:
+	if v == null:
+		return "-"
+	return str(snappedf(float(v), 0.01)).trim_suffix(".0")
+
+func _star(at: Vector2, on: bool) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		pts.append(at + Vector2.from_angle(TAU * i / 10 - PI / 2) * (7.0 if i % 2 == 0 else 3.0))
+	if on:
+		draw_colored_polygon(pts, ArtKit.GOLD)
+	pts.append(pts[0])
+	draw_polyline(pts, ArtKit.INK, 1.0, true)
 
 # เงาของชิ้นที่ถืออยู่ ตามเมาส์ (เฉพาะด่านปริศนา)
 func _draw_hover() -> void:

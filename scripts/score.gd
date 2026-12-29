@@ -25,6 +25,23 @@ static func of(board: Board, locked: Array, speeds: Dictionary) -> Dictionary:
 		s.cost += 3 + lever.cells.size()  # แถวกระบอก + ก้านช่องละ 1
 	return s
 
+static func load_best(title: String) -> Dictionary:
+	var file := ConfigFile.new()
+	file.load(PATH)
+	var best := {}
+	for key: String in ["cost", "area", "friction"]:
+		if file.has_section_key(title, key):
+			best[key] = file.get_value(title, key)
+	return best
+
+# ดาวแยกทีละแกน: สถิติดีสุดถึงเป้าหรือยัง
+static func stars(best: Dictionary, par: Array) -> Array[bool]:
+	var out: Array[bool] = []
+	for i in 3:
+		var key: String = ["cost", "area", "friction"][i]
+		out.append(best.has(key) and best[key] <= par[i] + 0.001)
+	return out
+
 # เก็บสถิติดีที่สุดแยกทีละแกน
 static func save_best(title: String, now: Dictionary) -> Dictionary:
 	var file := ConfigFile.new()
