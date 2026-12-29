@@ -1,0 +1,49 @@
+diff --git a/scripts/levels.gd b/scripts/levels.gd
+index b09e6f3..1a65649 100644
+--- a/scripts/levels.gd
++++ b/scripts/levels.gd
+@@ -70,6 +70,15 @@ const ALL := [
+ 	{"zone": "Zone 5: Masterworks", "title": "Clockwork duet", "par": [26, 16, 14], "tools": [&"gear", &"comp", &"cam", &"rod", &"clutch", &"drum"],
+ 		"targets": {Vector2i(7, 0): [0, 6, 12], Vector2i(7, 5): [3, 9, 15, 21]},
+ 		"text": "Fast bell with a rest, offbeat hammer."},
++	{"zone": "Zone 5: Masterworks", "title": "Two hands", "par": [29, 16, 13], "tools": [&"gear", &"comp", &"cam", &"rod", &"clutch", &"drum"],
++		"targets": {Vector2i(7, 0): [9], Vector2i(7, 5): [20]},
++		"text": "Two drum rows."},
++	{"zone": "Zone 5: Masterworks", "title": "Uneven bell", "par": [31, 16, 13], "tools": [&"gear", &"comp", &"cam", &"rod", &"clutch", &"drum"],
++		"targets": {Vector2i(7, 0): [8, 15, 23], Vector2i(7, 5): [11]},
++		"text": "Two drum rows."},
++	{"zone": "Zone 5: Masterworks", "title": "Call and answer", "par": [33, 16, 15], "tools": [&"gear", &"comp", &"cam", &"rod", &"clutch", &"drum"],
++		"targets": {Vector2i(7, 0): [6, 13], Vector2i(7, 5): [10, 22]},
++		"text": "Two drum rows."},
+ 	{"zone": "Zone 5: Masterworks", "title": "Lesson: Dynamo and motor", "tools": [&"dynamo", &"motor"],
+ 		"fixed": [[1, 2, &"gear"], [5, 2, &"gear"], [6, 2, &"gear"]], "wall": [0, 1, 2, 3, 4, 5],
+ 		"targets": {Vector2i(7, 2): []}, "fans": {Vector2i(7, 2): 24},
+diff --git a/tools/par.gd b/tools/par.gd
+index dc94f23..0b1fa25 100644
+--- a/tools/par.gd
++++ b/tools/par.gd
+@@ -9,7 +9,10 @@ var seeds := {
+ 	5: [[[1,2,"gear"],[2,2,"gear"],[2,1,"gear"],[2,0,"gear"],[3,0,"gear"],[4,0,"gear"],[5,0,"cam"],[6,0,"rod"],[2,3,"gear"],[2,4,"gear"],[2,5,"gear"],[3,5,"gear"],[4,5,"gear"],[5,5,"cam"],[6,5,"rod"]], [], [], []],
+ 	8: [[[1,2,"gear"],[2,2,"gear"],[3,2,"gear"],[4,2,"gear"],[5,2,"gear"],[5,1,"gear"],[5,0,"cam1"],[6,0,"rod"]], [], [], []],
+ 	9: [[[1,2,"pulley"],[5,2,"pulley"],[5,1,"gear"],[5,3,"gear"],[5,4,"gear"],[5,0,"cam1"],[6,0,"rod"],[5,5,"cam1"],[6,5,"rod"]], [[[1,2],[5,2]]], [], []],
+-	18: [[[1,2,"gear"],[2,2,"pulley"],[4,2,"pulley"],[5,2,"gear"],[5,1,"gear"],[5,0,"cam"],[6,0,"rod"],[5,3,"gear"],[5,4,"gear"],[5,5,"cam"],[6,5,"rod"]], [[[2,2],[4,2]]], [], []],
++	17: [[[1,2,"gear"],[2,2,"gear"],[2,1,"clutch",1],[2,0,"gear"],[3,0,"gear"],[4,0,"gear"],[5,0,"cam"],[6,0,"rod"],[2,3,"clutch",1],[2,4,"gear"],[2,5,"gear"],[3,5,"gear"],[4,5,"gear"],[5,5,"cam"],[6,5,"rod"],[0,0,"drum"]], [], [[2,1],[2,3]], [[0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13, 14],[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 19]]],
++	18: [[[1,2,"gear"],[2,2,"gear"],[2,1,"clutch",1],[2,0,"gear"],[3,0,"gear"],[4,0,"comp"],[5,0,"cam"],[6,0,"rod"],[2,3,"clutch",1],[2,4,"gear"],[2,5,"gear"],[3,5,"gear"],[4,5,"gear"],[5,5,"cam"],[6,5,"rod"],[0,0,"drum"]], [], [[2,1],[2,3]], [[0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 22],[0, 1, 2, 3, 4, 10, 11, 12, 13, 14, 15, 16]]],
++	19: [[[1,2,"gear"],[2,2,"gear"],[2,1,"clutch",1],[2,0,"gear"],[3,0,"gear"],[4,0,"comp"],[5,0,"cam"],[6,0,"rod"],[2,3,"clutch",1],[2,4,"gear"],[2,5,"gear"],[3,5,"gear"],[4,5,"comp"],[5,5,"cam"],[6,5,"rod"],[0,0,"drum"]], [], [[2,1],[2,3]], [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12],[0, 1, 2, 3, 4, 9, 10, 11, 12, 13, 14, 21]]],
++	21: [[[1,2,"gear"],[2,2,"pulley"],[4,2,"pulley"],[5,2,"gear"],[5,1,"gear"],[5,0,"cam"],[6,0,"rod"],[5,3,"gear"],[5,4,"gear"],[5,5,"cam"],[6,5,"rod"]], [[[2,2],[4,2]]], [], []],
+ 	11: [[[1,2,"gear"],[2,2,"gear"],[2,3,"gear"],[2,4,"gear"],[3,4,"gear"],[4,4,"gear"],[4,3,"gear"],[4,2,"comp"],[5,2,"cam"],[6,2,"rod"]], [], [], []],
+ 	12: [[[1,2,"gear"],[2,2,"gear"],[2,1,"gear"],[2,0,"gear"],[3,0,"gear"],[4,0,"comp"],[5,0,"cam"],[6,0,"rod"],[2,3,"gear"],[2,4,"gear"],[2,5,"gear"],[3,5,"gear"],[4,5,"gear"],[5,5,"cam"],[6,5,"rod"]], [], [], []],
+ 	13: [[[1,2,"gear"],[2,2,"gear"],[2,1,"gear"],[2,0,"gear"],[3,0,"gear"],[4,0,"comp"],[5,0,"cam"],[6,0,"rod"]], [], [], []],
+@@ -108,7 +111,11 @@ func _init() -> void:
+ 	var secs := float(args[1]) if args.size() > 1 else 6.0
+ 	data = Levels.ALL[n - 1]
+ 	var s: Array = seeds[n]
+-	pins = [s[3], [], [], []]
++	pins = [[], [], [], []]
++	if not s[3].is_empty():
++		var rows: Array = s[3] if s[3][0] is Array else [s[3]]
++		for i in rows.size():
++			pins[i] = rows[i].map(func(b): return int(b))
+ 	var start := {"parts": {}, "belts": [], "levers": []}
+ 	for p: Array in s[0]:
+ 		start.parts[Vector2i(p[0], p[1])] = [StringName(p[2]), p[3] if p.size() > 3 else 0]
