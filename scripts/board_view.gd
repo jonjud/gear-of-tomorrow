@@ -13,6 +13,7 @@ const WOOD := Color("7a4a1f")
 const DRUM_Y := 575
 const RESTART := Rect2(620, 390, 130, 34)
 const NEXT := Rect2(760, 390, 130, 34)
+const BIG := Rect2(168, 250, 240, 70)  # ปุ่มไปต่อของด่านเปิดเกม
 
 var board: Board
 var level := 0
@@ -136,6 +137,11 @@ func _refresh() -> void:
 		score_text = "Cost %d (best %d)   Area %d (best %d)   Friction %.1f (best %.1f)" % [
 				now.cost, best.cost, now.area, best.area, now.friction, best.friction]
 
+	var i := _current_step()
+	if data.has("say") and i >= 0:  # ด่านเปิดเกม: เลือกชิ้นให้เลย ไม่ต้องกดคีย์
+		tool = data.steps[i][1]
+		rot = data.steps[i][3]
+
 # ---------- อินพุต ----------
 func _process(delta: float) -> void:
 	if playing:
@@ -184,6 +190,13 @@ func _mouse(event: InputEventMouseButton) -> void:
 			_refresh()
 		drag_from = NONE
 		return
+	if data.has("say"):
+		if won and BIG.has_point(m):
+			_load_level(level + 1)
+		elif not won:
+			board.place(cell, tool, rot)
+			_refresh()
+		return
 	for i in data.tools.size():
 		if _tool_rect(i).has_point(m):
 			tool = data.tools[i]
@@ -226,10 +239,18 @@ func _turned(beat: int, cell: Vector2i) -> float:
 
 func _draw() -> void:
 	var beat_f := fposmod(time, CYCLE) / BEAT
+	draw_rect(Rect2(-position, get_viewport_rect().size), Color("23272e"))  # พื้นเข้ม ตัวหนังสืออ่านออก
 	_draw_board(int(beat_f))
 	for cell: Vector2i in board.parts:
 		_draw_part(cell, beat_f)
 	_draw_links()
+	_text(Vector2(SOURCE) * CELL + Vector2(10, CELL + 18), "POWER", Color("7a2e2e"), 16)
+	if data.has("say"):
+		if data.has("timeline"):
+			_draw_timeline(beat_f)
+		_draw_guide()
+		_draw_intro()
+		return
 	_draw_tools()
 	_draw_timeline(beat_f)
 	_draw_panel()
@@ -238,11 +259,13 @@ func _draw() -> void:
 func _draw_board(beat: int) -> void:
 	draw_rect(Rect2(Vector2.ZERO, Board.SIZE * CELL), Color("f3e9d2"))
 	for x in Board.SIZE.x:
-		_text(Vector2(x * CELL + 32, -8), "ABCDEFGH"[x])
+		if not data.has("say"):
+			_text(Vector2(x * CELL + 32, -8), "ABCDEFGH"[x], Color.WHITE)
 		for y in Board.SIZE.y:
 			draw_rect(Rect2(x * CELL, y * CELL, CELL, CELL), INK, false, 1.0)
 	for y in Board.SIZE.y:
-		_text(Vector2(-18, y * CELL + 42), str(y + 1))
+		if not data.has("say"):
+			_text(Vector2(-18, y * CELL + 42), str(y + 1), Color.WHITE)
 	for cell: Vector2i in board.blocked:
 		var pos := Vector2(cell) * CELL
 		if board.blocked[cell] == &"wall":
@@ -265,8 +288,25 @@ func _draw_board(beat: int) -> void:
 				draw_line(_center(cell), _center(cell) + arm, WOOD, 8.0)
 			_text(pos + Vector2(8, CELL - 4), "dial")
 			continue
-		draw_circle(_center(cell), CELL * (0.45 if struck else 0.33), Color("ffd966") if struck else WOOD)
+		var c := _center(cell)
+		var tone := Color("e0a800") if struck else WOOD
+		if board.blocked[cell] == &"bell":
+			var shake := sin(time * 60) * 0.25 if struck else 0.0
+			draw_set_transform(c, shake)
+			draw_colored_polygon(PackedVector2Array([Vector2(-28, 20), Vector2(-20, 10), Vector2(-17, -14),
+					Vector2(-8, -24), Vector2(8, -24), Vector2(17, -14), Vector2(20, 10), Vector2(28, 20)]), tone)
+			draw_circle(Vector2(0, 24), 6, tone)
+			draw_circle(Vector2(0, -26), 5, tone)
+			draw_set_transform(Vector2.ZERO)
+		else:  # ค้อน
+			var angle := -0.7 if struck else 0.0
+			draw_set_transform(c, angle)
+			draw_rect(Rect2(-4, -10, 8, 36), tone)
+			draw_rect(Rect2(-22, -24, 44, 18), tone)
+			draw_set_transform(Vector2.ZERO)
 		_text(pos + Vector2(8, CELL - 4), board.blocked[cell])
+		if struck:
+			_text(pos + Vector2(0, -6), "DING!" if board.blocked[cell] == &"bell" else "BANG!", Color("b03a3a"), 28)
 
 func _draw_part(cell: Vector2i, beat_f: float) -> void:
 	var part: Dictionary = board.parts[cell]
@@ -450,3 +490,17 @@ func _draw_guide() -> void:
 			_text(Vector2(s[2]) * CELL + Vector2(8, 40), s[1], INK, 18)
 			if tool != s[1]:
 				draw_rect(_tool_rect(data.tools.find(s[1])), glow)
+
+# ---------- ด่านเปิดเกม: ข้อความใหญ่ ทีละอย่าง ----------
+func _draw_intro() -> void:
+	_text(Vector2(620, 100), data.head, Color.WHITE, 40)
+	var i := _current_step()
+	if i >= 0:
+		_text(Vector2(620, 190), data.say[i], Color("ffd966"), 26)
+		var tip := Vector2(data.steps[i][2]) * CELL + Vector2(36, -6 - 8 * absf(sin(Time.get_ticks_msec() / 200.0)))
+		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-18, -28), tip + Vector2(18, -28)]), Color("2f9e44"))
+	elif won:
+		_text(Vector2(620, 190), "You did it!", Color("7fd07f"), 32)
+		draw_rect(BIG, Color("2f9e44"))
+		draw_rect(BIG, Color.WHITE, false, 4.0)
+		_text(BIG.position + Vector2(68, 46), "NEXT  >", Color.WHITE, 30)
