@@ -26,6 +26,7 @@ var timeline := {}
 var speeds := {}
 var hits := {}
 var status := ""
+var score_text := ""
 var won := false
 var time := 0.0
 var last_beat := -1
@@ -84,7 +85,7 @@ func _refresh() -> void:
 		var c: Dictionary = board.parts.get(cam, {})
 		if board.blocked[target] == &"fan":  # วัดว่าหมุนรวมกี่หน่วยต่อรอบ (24 = 1 รอบ)
 			var end: Array = timeline.history[24].get(rod, [0, 1])
-			var got_turn : float = float(end[0]) / end[1]
+			var got_turn: float = float(end[0]) / end[1]
 			if not speeds.has(rod):
 				problems.append("Fan: the part on its left gets no power.")
 			elif got_turn != data.fans[target]:
@@ -128,6 +129,12 @@ func _refresh() -> void:
 		status = "The cam does not end where it started."
 	else:
 		status = problems[0]
+	score_text = ""
+	if won:
+		var now := Score.of(board, locked, speeds)
+		var best := Score.save_best(data.title, now)
+		score_text = "Cost %d (best %d)   Area %d (best %d)   Friction %.1f (best %.1f)" % [
+				now.cost, best.cost, now.area, best.area, now.friction, best.friction]
 
 # ---------- อินพุต ----------
 func _process(delta: float) -> void:
@@ -193,7 +200,7 @@ func _mouse(event: InputEventMouseButton) -> void:
 		else:
 			row.append(b)
 		_refresh()
-	elif board.parts.get(cell, {}).get("type") in [&"pulley", &"drum", &"bevel", &"sprocket"]:
+	elif board.parts.get(cell, {}).get("type") in [&"pulley", &"drum", &"bevel", &"sprocket", &"dynamo"]:
 		drag_from = cell
 	else:
 		board.place(cell, tool, rot)
@@ -272,13 +279,15 @@ func _draw_part(cell: Vector2i, beat_f: float) -> void:
 	match part.type:
 		&"rod":
 			draw_line(c - axis * 36, c + axis * 36, WOOD, 10.0)
-		&"clutch", &"rev":
+		&"clutch", &"rev", &"two":
 			if part.type == &"clutch" and not beat in pins[part.row]:
 				color = GREY
 			draw_line(c - axis * 36, c + axis * 36, color, 14.0)
 			draw_rect(Rect2(c - Vector2(20, 20), Vector2(40, 40)), color)
 			if part.type == &"rev":
 				_text(c + Vector2(-8, 6), "<>", INK, 18)
+			elif part.type == &"two":
+				_text(c + Vector2(-8, 6), "x2", INK, 18)
 		&"drum":
 			draw_circle(c, 29, WOOD)
 			for i in 6:
@@ -308,6 +317,9 @@ func _draw_part(cell: Vector2i, beat_f: float) -> void:
 				draw_rect(Rect2(c - Vector2(13, 13), Vector2(26, 26)), INK, false, 5.0)
 			elif part.type == &"sprocket":
 				draw_arc(c, 16, 0, TAU, 8, INK, 6.0)
+			if part.type in [&"diff", &"dynamo", &"motor"]:
+				draw_circle(c, 17, Color("f3e9d2"))
+				_text(c + Vector2(-13, 6), {&"diff": "AVG", &"dynamo": "GEN", &"motor": "MOT"}[part.type])
 			draw_circle(c, 5, INK)
 
 func _draw_links() -> void:
@@ -355,6 +367,7 @@ func _draw_timeline(beat_f: float) -> void:
 			_text(Vector2(584, DRUM_Y + row * 22 + 15), "drum row %d" % (row + 1), Color.WHITE)
 
 func _draw_panel() -> void:
+	_text(Vector2(620, 434), score_text, Color("7fd07f"))
 	_text(Vector2(620, 16), "%s   (%d/%d)" % [data.title, level + 1, Levels.ALL.size()], Color.WHITE, 22)
 	draw_multiline_string(ThemeDB.fallback_font, Vector2(620, 56), data.text,
 			HORIZONTAL_ALIGNMENT_LEFT, 540, 16, -1)
@@ -386,7 +399,7 @@ func _current_step() -> int:
 func _turns(type: StringName) -> int:
 	if type in [&"cam1", &"geneva", &"comp", &"worm"]:
 		return 4
-	return 2 if type in [&"cam", &"rod", &"clutch", &"rev"] else 1
+	return 2 if type in [&"cam", &"rod", &"clutch", &"rev", &"two"] else 1
 
 func _step_done(s: Array) -> bool:
 	match s[0]:

@@ -28,20 +28,33 @@ static func build(parts: Dictionary, belts: Array = []) -> Array[Link]:
 			link.ratio_den = _teeth(q, -dir)
 			if p.type == &"rev":  # กลับแค่ฝั่งเดียว (ขวา/ล่าง)
 				link.flip_row = p.row
+			if p.type == &"two":
+				link.boost_row = p.row
+			if dir == Vector2i.RIGHT and p.type == &"diff":
+				link.type = &"diff_out"
+			elif dir == Vector2i.DOWN and (p.type == &"diff" or q.type == &"diff"):
+				link.type = &"diff_in"
+				if p.type == &"diff":  # ให้ a = ขาเข้า, b = ดิฟฯ
+					link.a = b
+					link.b = a
+					link.ratio_num = -_teeth(q, -dir)
+					link.ratio_den = 8
 			if p.type == &"clutch":
 				link.clutch_row = p.row
 			elif q.type == &"clutch":
 				link.clutch_row = q.row
 			links.append(link)
 	for belt in belts:
-		links.append(_make(belt[0], belt[1], 1, &"belt"))  # ทิศเดิม
+		links.append(_make(belt[0], belt[1], 1, &"wire" if parts[belt[0]].type == &"dynamo" else &"belt"))  # ทิศเดิม
 	return links
 
 const DIRS := [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 
 static func _has_port(part: Dictionary, dir: Vector2i) -> bool:
-	if part.type in [&"clutch", &"rev"]:
+	if part.type in [&"clutch", &"rev", &"two"]:
 		return (dir.x != 0) == (part.rot % 2 == 0)
+	if part.type == &"diff":  # เข้าบน+ล่าง ออกขวา
+		return dir != Vector2i.LEFT
 	if part.type == &"worm":  # ออกทาง rot เข้าทางตั้งฉาก
 		return dir == DIRS[part.rot] or dir == DIRS[(part.rot + 1) % 4]
 	return true

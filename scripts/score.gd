@@ -1,17 +1,37 @@
 class_name Score
-const PATH := "user://scores_v2.cfg"
+extends RefCounted
+# คะแนน 3 แกน (น้อย = ดี) นับเฉพาะของที่ผู้เล่นวางเอง ตัวเลขรอจูน
 
-static func save_best(key: String, pieces: int, area: int) -> void:
-	var cfg := ConfigFile.new()
-	cfg.load(PATH)
-	var old : Vector2i = cfg.get_value(key, "best", Vector2i.ZERO)
-	var new := Vector2i(pieces, area)
-	if old == Vector2i.ZERO or new < old: # compare piece first
-		cfg.set_value(key, "best", new)
-		cfg.save(PATH)
+const PRICE := {&"gear": 1, &"gear2": 2, &"gear3": 3, &"cam": 2, &"cam1": 10, &"rod": 1,
+	&"clutch": 2, &"rev": 3, &"two": 4, &"comp": 3, &"worm": 5, &"geneva": 6, &"diff": 12}
+const LINK_PRICE := {&"pulley": 10, &"bevel": 8, &"sprocket": 8, &"dynamo": 20}
+const FRICTION := {&"gear2": 1.5, &"gear3": 2.0, &"worm": 4.0, &"diff": 3.0, &"pulley": 0.5}
+const PATH := "user://best.cfg"
 
+static func of(board: Board, locked: Array, speeds: Dictionary) -> Dictionary:
+	var s := {"cost": 0.0, "area": 0.0, "friction": 0.0}
+	for cell: Vector2i in board.parts:
+		if cell in locked:
+			continue
+		var part: Dictionary = board.parts[cell]
+		s.cost += PRICE.get(part.type, 0)
+		s.area += part.size * part.size
+		if speeds.has(cell):
+			s.friction += FRICTION.get(part.type, 1.0) * absf(float(speeds[cell][0]) / speeds[cell][1])
+	for belt: Array in board.belts:
+		if not (belt[0] in locked and belt[1] in locked):
+			s.cost += LINK_PRICE[board.parts[belt[0]].type]
+	for lever: Dictionary in board.levers:
+		s.cost += 3 + lever.cells.size()  # แถวกระบอก + ก้านช่องละ 1
+	return s
 
-static func load_best(key: String) -> Vector2i:
-	var cfg := ConfigFile.new()
-	cfg.load(PATH)
-	return cfg.get_value(key, "best", Vector2i.ZERO)
+# เก็บสถิติดีที่สุดแยกทีละแกน
+static func save_best(title: String, now: Dictionary) -> Dictionary:
+	var file := ConfigFile.new()
+	file.load(PATH)  # ครั้งแรกยังไม่มีไฟล์ ไม่เป็นไร
+	var best := {}
+	for key: String in now:
+		best[key] = minf(file.get_value(title, key, now[key]), now[key])
+		file.set_value(title, key, best[key])
+	file.save(PATH)
+	return best

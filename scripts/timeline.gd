@@ -19,6 +19,12 @@ static func run(source: Vector2i, links: Array[Link], pins: Array) -> Dictionary
 					used.b = link.b
 					used.ratio_num = -link.ratio_num
 					used.ratio_den = link.ratio_den
+				if link.boost_row >= 0 and beat in pins[link.boost_row]:
+					used = Link.new()
+					used.a = link.a
+					used.b = link.b
+					used.ratio_num = link.ratio_num * 2
+					used.ratio_den = link.ratio_den
 				active.append(used)
 		var result := Simulator.solve(source, active)
 		if result.jammed:

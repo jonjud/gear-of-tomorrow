@@ -19,7 +19,7 @@ func place(cell: Vector2i, type: StringName, rot := 0, row := -1) -> bool:
 	if type == &"drum" and drum_cell() != Vector2i(-1, -1):
 		return false  # มีได้กระบอกเดียว
 	var part := {"type": type, "rot": rot, "row": row, "size": n}
-	if type in [&"clutch", &"rev"]:
+	if type in [&"clutch", &"rev", &"two"]:
 		part.row = NO_LEVER
 		for dir: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var q: Dictionary = parts.get(cell + dir, {})
@@ -44,7 +44,7 @@ func drum_cell() -> Vector2i:
 func add_lever(clutch: Vector2i) -> bool:
 	var drum := drum_cell()
 	var part: Dictionary = parts.get(clutch, {})
-	if drum == Vector2i(-1, -1) or part.get("type") not in [&"clutch", &"rev"] or part.row != NO_LEVER:
+	if drum == Vector2i(-1, -1) or part.get("type") not in [&"clutch", &"rev", &"two"] or part.row != NO_LEVER:
 		return false
 	var used := levers.map(func(l): return parts[l.clutch].row)
 	var row := 0
@@ -72,6 +72,11 @@ func remove(cell: Vector2i) -> void:
 # ลากเชื่อม: รอก=สายพาน, ดอกจอก=เพลา, จานโซ่=โซ่
 func add_belt(a: Vector2i, b: Vector2i) -> bool:
 	var kind: StringName = parts.get(a, {}).get("type", &"")
+	if kind == &"dynamo":  # สายไฟ: ไดนาโม -> มอเตอร์ อ้อมอะไรก็ได้
+		if parts.get(b, {}).get("type") != &"motor" or belts.any(func(l): return a in l or b in l):
+			return false
+		belts.append([a, b])
+		return true
 	if a == b or kind not in [&"pulley", &"bevel", &"sprocket"] or parts.get(b, {}).get("type") != kind:
 		return false
 	if [a, b] in belts or [b, a] in belts:
@@ -87,7 +92,7 @@ func add_belt(a: Vector2i, b: Vector2i) -> bool:
 				return false
 		var mine := _cells(a, b)
 		for l in belts:
-			if parts[l[0]].type == &"sprocket":
+			if parts[l[0]].type in [&"sprocket", &"dynamo"]:
 				continue
 			for c in _cells(l[0], l[1]):
 				if c in mine and not (c in l and (c == a or c == b)):
