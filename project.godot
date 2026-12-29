@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="gear of tomorrow"
-run/main_scene="uid://cn4ecedklck7i"
+run/main_scene="res://scenes/board_view.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 

@@ -21,7 +21,7 @@ const ALL := [
 		"targets": {Vector2i(7, 2): [6, 18]},
 		"head": "Ring it at the right time!", "text": "",
 		"say": ["The bar below is one turn.\nRing on the WHITE boxes.\nClick to add a turned cam."],
-		"steps": [["put", &"cam", Vector2i(5, 2), 1]]},
+		"steps": [["turn", &"cam", Vector2i(5, 2), 1]]},
 	{"zone": "Zone 1: Workshop", "title": "Lesson: Belt", "tools": [&"pulley"], "wall": [0, 1, 2, 3, 4, 5],
 		"fixed": [[5, 2, &"cam"], [6, 2, &"rod"]],
 		"targets": {Vector2i(7, 2): [0, 12]},

@@ -23,3 +23,8 @@ static func _make(length: float, wave: Callable) -> AudioStreamWAV:
 	stream.mix_rate = RATE
 	stream.data = data
 	return stream
+
+# ติ๊กเบาๆ บอกจังหวะที่ต้องการ
+static func tick() -> AudioStreamWAV:
+	return _make(0.08, func(t: float) -> float:
+		return sin(TAU * 1600 * t) * exp(-70 * t) * 0.35)
