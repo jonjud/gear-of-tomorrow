@@ -2,20 +2,29 @@ extends Node2D
 # จอเกม: รับเมาส์ -> แก้ Board -> คำนวณใหม่ (_refresh) -> วาด (_draw)
 # หลักออกแบบ: เป้าหมายและวิธีทำงานต้อง "เห็น" ได้ ไม่ต้องอ่านคู่มือ
 
-const CELL := 76.0
-const ORIGIN := Vector2(40, 96)
+const CELL := 80.0
+const ORIGIN := Vector2(162, 70)
 const SOURCE := Vector2i(0, 2)
 const NONE := Vector2i(-1, -1)
 const CYCLE := 4.0
 const BEAT := CYCLE / 24
-const TRAY_Y := 564.0
-const DRUM := Rect2(40, 642, 528, 66)
-const NEXT := Rect2(1010, 626, 230, 70)
-const RESTART := Rect2(680, 640, 100, 40)
-const PLAY := Rect2(790, 640, 90, 40)
-const SLOW := Rect2(890, 640, 90, 40)
-const LANG := Rect2(1180, 22, 62, 34)
-const CARD := Rect2(884, 100, 356, 420)
+# ไทม์ไลน์ล่าง: เป้าหมายกับกระบอกหมุดใช้ 24 ช่องเดียวกัน
+const TL := Vector2(162, 566)
+const BW := 32.0
+const RH := 28.0
+const PREV := Rect2(820, 14, 36, 34)
+const FORWARD := Rect2(1000, 14, 36, 34)
+const LANG := Rect2(1202, 14, 62, 34)
+const STATUS := Rect2(820, 70, 444, 74)
+const TABLE := Rect2(820, 152, 444, 138)
+const CARD := Rect2(820, 298, 444, 252)
+const PLAY := Rect2(946, 566, 100, 38)
+const SLOW := Rect2(1052, 566, 100, 38)
+const BACK := Rect2(1158, 566, 50, 38)
+const STEP := Rect2(1214, 566, 50, 38)
+const UNDO := Rect2(946, 610, 154, 38)
+const RESTART := Rect2(1110, 610, 154, 38)
+const NEXT := Rect2(946, 656, 318, 56)
 const PROGRESS := "user://progress.cfg"
 const MACHINES := "user://machines.cfg"  # เครื่องของผู้เล่น: ล่าสุด + ดีสุดแต่ละแกน
 const DRAGS := [&"pulley", &"drum", &"bevel", &"sprocket", &"dynamo"]
@@ -46,6 +55,9 @@ var playing := true
 var slow := false
 var sounds := {}
 var demos := {}
+var undo: Array = []
+var press := NONE     # กดค้างบนชิ้นของตัวเอง: ลาก = ย้าย, ปล่อยที่เดิม = หมุน
+var erasing := false
 
 func _ready() -> void:
 	var file := ConfigFile.new()
@@ -98,6 +110,9 @@ func _load_level(n: int) -> void:
 	won = false
 	record = false
 	timeline = {}
+	undo.clear()
+	press = NONE
+	erasing = false
 	_restore("last")
 	_make_ghost()
 	_refresh()
@@ -173,6 +188,10 @@ func _restore(slot: String) -> bool:
 	var saved: Dictionary = _machine_file().get_value(data.title, slot, {})
 	if saved.is_empty():
 		return false
+	_apply(saved)
+	return true
+
+func _apply(saved: Dictionary) -> void:
 	locked = []
 	board = _fresh_board(locked)
 	for p: Array in saved.parts:
@@ -183,12 +202,24 @@ func _restore(slot: String) -> bool:
 		board.parts[board.levers[i].clutch].row = saved.rows[i]
 	pins = saved.pins.duplicate(true)
 	won = false
-	return true
 
-# แถวคะแนนที่คลิกเพื่อเปิดเครื่องสถิติ
+func _remember() -> void:
+	undo.append(_snapshot())
+	if undo.size() > 100:
+		undo.pop_front()
+
+func _undo() -> void:
+	if not undo.is_empty():
+		_apply(undo.pop_back())
+		_refresh()
+
+# ปุ่ม "เปิด" ของเครื่องสถิติในตารางคะแนน
+func _open_rect(i: int) -> Rect2:
+	return Rect2(TABLE.end.x - 66, TABLE.position.y + 34 + i * 34, 56, 28)
+
 func _best_row(m: Vector2) -> String:
 	for i in 3:
-		if Rect2(680, 580 + i * 18, 320, 18).has_point(m):
+		if _open_rect(i).has_point(m):
 			return ["cost", "area", "friction"][i]
 	return ""
 
@@ -306,6 +337,7 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_Z: _undo()
 			KEY_R: _rotate_tool()
 			KEY_SPACE: playing = not playing
 			KEY_S: slow = not slow
@@ -321,8 +353,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					tool = data.tools[i]
 	elif event is InputEventMouseButton:
 		_mouse(event)
-	elif event is InputEventMouseMotion and painting >= 0:
-		_paint(get_local_mouse_position())
+	elif event is InputEventMouseMotion:
+		var m := get_local_mouse_position()
+		if painting >= 0:
+			_paint(m)
+		elif erasing:
+			_erase(_cell_at(m))
 
 func _rotate_tool() -> void:
 	rot = (rot + 1) % 4
@@ -331,56 +367,105 @@ func _cell_at(m: Vector2) -> Vector2i:
 	var cell := Vector2i(((m - ORIGIN) / CELL).floor())
 	return cell if Rect2i(Vector2i.ZERO, Board.SIZE).has_point(cell) else NONE
 
+func _erase(cell: Vector2i) -> void:
+	var owned := board.owner_of(cell)
+	if owned != NONE and not owned in locked:
+		_remember()
+		board.remove(owned)
+		_play("remove")
+		_refresh()
+
+func _rotate_part(cell: Vector2i) -> void:
+	if not cell in locked and _turns(board.parts[cell].type) > 1:
+		_remember()
+		board.parts[cell].rot = (board.parts[cell].rot + 1) % 4
+		_play("place")
+		_refresh()
+
+# ย้ายชิ้นที่ไม่มีสายหรือก้านผูกอยู่
+func _move(from: Vector2i, to: Vector2i) -> void:
+	var p: Dictionary = board.parts[from]
+	if p.type == &"clutch" and p.row != Board.NO_LEVER:
+		return
+	var before := _snapshot()
+	var type: StringName = p.type
+	var turn: int = p.rot
+	board.remove(from)
+	if board.place(to, type, turn):
+		undo.append(before)
+		_play("place")
+	else:
+		_apply(before)
+	_refresh()
+
 func _mouse(event: InputEventMouseButton) -> void:
 	var m := get_local_mouse_position()
 	var cell := _cell_at(m)
 	if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		if event.pressed:
-			_rotate_tool()
+			var at := board.owner_of(cell)
+			if at != NONE and at != SOURCE and _current_step() < 0:
+				_rotate_part(at)
+			else:
+				_rotate_tool()
 		return
-	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-		var owned := board.owner_of(cell)
-		if owned != NONE and not owned in locked:
-			board.remove(owned)
-			_play("remove")
-			_refresh()
+	if event.button_index == MOUSE_BUTTON_RIGHT:
+		erasing = event.pressed
+		if event.pressed:
+			_erase(cell)
 		return
 	if event.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if not event.pressed:  # ปล่อยเมาส์ = จบการลาก
 		painting = -1
 		if drag_from != NONE and cell != NONE and cell != drag_from:
+			_remember()
 			var ok := board.add_lever(cell) if board.parts.get(drag_from, {}).get("type") == &"drum" else board.add_belt(drag_from, cell)
 			if ok:
 				_play("place")
 				_refresh()
+			else:
+				undo.pop_back()
+		elif press != NONE and board.parts.has(press) and cell != NONE:
+			if board.owner_of(cell) == press:
+				_rotate_part(press)
+			else:
+				_move(press, cell)
 		drag_from = NONE
+		press = NONE
 		return
 	if LANG.has_point(m):
 		lang = 1 - lang
 		_refresh()
 		_save_progress()
-		return
-	for i in Levels.ALL.size():
-		if i <= reached and _pip(i).grow(3).has_point(m):
-			_load_level(i)
-			return
-	if won and NEXT.has_point(m):
+	elif PREV.has_point(m) and level > 0:
+		_load_level(level - 1)
+	elif FORWARD.has_point(m) and level < reached:
+		_load_level(level + 1)
+	elif won and NEXT.has_point(m):
 		_load_level((level + 1) % Levels.ALL.size())
 	elif RESTART.has_point(m):
 		_clear_last()
 		_load_level(level)
-	elif _best_row(m) != "":
-		if _restore(_best_row(m)):
-			_play("place")
-			_refresh()
+	elif UNDO.has_point(m):
+		_undo()
 	elif PLAY.has_point(m):
 		playing = not playing
 	elif SLOW.has_point(m):
 		slow = not slow
+	elif BACK.has_point(m):
+		_step(-1)
+	elif STEP.has_point(m):
+		_step(1)
+	elif _best_row(m) != "" and saved_slots.has(_best_row(m)):
+		_remember()
+		_restore(_best_row(m))
+		_play("place")
+		_refresh()
 	elif _has_drum() and _drum_area().has_point(m):
-		var row := int((m.y - DRUM.position.y) / 22)
-		var b := int((m.x - DRUM.position.x) / 22)
+		var row := int((m.y - _drum_area().position.y) / RH)
+		var b := int((m.x - TL.x) / BW)
+		_remember()
 		painting = 0 if b in pins[row] else 1
 		_paint(m)
 	else:
@@ -407,20 +492,21 @@ func _click_cell(cell: Vector2i) -> void:
 			_play("place")
 			_refresh()
 	elif owned != NONE:
-		# คลิกชิ้นที่ตัวเองวางไว้ = หมุนมัน
-		if not owned in locked and _turns(board.parts[owned].type) > 1:
-			board.parts[owned].rot = (board.parts[owned].rot + 1) % 4
+		if not owned in locked:
+			press = owned
+	else:
+		_remember()
+		if board.place(cell, tool, rot):
 			_play("place")
 			_refresh()
-	elif board.place(cell, tool, rot):
-		_play("place")
-		_refresh()
+		else:
+			undo.pop_back()
 
 func _paint(m: Vector2) -> void:
 	if not _drum_area().has_point(m):
 		return
-	var row: Array = pins[int((m.y - DRUM.position.y) / 22)]
-	var b := int((m.x - DRUM.position.x) / 22)
+	var row: Array = pins[int((m.y - _drum_area().position.y) / RH)]
+	var b := int((m.x - TL.x) / BW)
 	if painting == 1 and not b in row:
 		row.append(b)
 	elif painting == 0 and b in row:
@@ -443,13 +529,10 @@ func _drum_rows() -> int:
 	return rows
 
 func _drum_area() -> Rect2:
-	return Rect2(DRUM.position, Vector2(DRUM.size.x, _drum_rows() * 22))
+	return Rect2(TL + Vector2(0, data.targets.size() * RH), Vector2(24 * BW, _drum_rows() * RH))
 
 func _tool_rect(i: int) -> Rect2:
-	return Rect2(40 + i * 80, TRAY_Y, 74, 72)
-
-func _pip(i: int) -> Rect2:
-	return Rect2(680 + i * 17, 64, 13, 10)
+	return Rect2(16, 70 + i * 81, 132, 75)
 
 # ชิ้นที่หมุนแล้วมีผล: มีกี่ท่าที่ต่างกัน
 func _turns(type: StringName) -> int:
@@ -490,6 +573,13 @@ func _button(r: Rect2, label: String, fill: Color, size := 17, color := ArtKit.I
 	draw_rect(r, ArtKit.INK, false, 2.0)
 	_text(r.get_center() + Vector2(0, size * 0.4), label, size, color, true)
 
+func _wrapped(pos: Vector2, text: String, width: float, size: int, color := ArtKit.INK, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	draw_multiline_string(ArtKit.font, pos, text, align, width, size, -1, color)
+
+func _panel(r: Rect2) -> void:
+	draw_rect(r, Color("faf3e0"))
+	draw_rect(r, Color(ArtKit.INK, 0.5), false, 1.5)
+
 func _draw() -> void:
 	var beat_f := fposmod(time, CYCLE) / BEAT
 	draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), ArtKit.PAPER)
@@ -498,13 +588,13 @@ func _draw() -> void:
 	draw_set_transform(ORIGIN)
 	ArtKit.machine(self, board, timeline, speeds, pins, time, CYCLE, CELL)
 	draw_set_transform(Vector2.ZERO)
-	_text(_center(SOURCE) + Vector2(0, 58), t("source"), 15, ArtKit.RED, true)
-	for i in data.targets.size():
-		_draw_goal(i, data.targets.keys()[i], beat_f)
+	_text(_center(SOURCE) + Vector2(0, 58), t("source"), 14, ArtKit.RED, true)
+	_draw_status()
+	_draw_stars()
 	_draw_card()
 	_draw_tray()
-	_draw_drum(beat_f)
-	_draw_footer()
+	_draw_timeline(beat_f)
+	_draw_controls()
 	_draw_hover()
 	_draw_guide()
 
@@ -514,16 +604,38 @@ func _draw_header() -> void:
 		names.append(t(board.blocked[cell]) if lang == 0 else t(board.blocked[cell]).to_lower())
 	var kind: StringName = board.blocked[data.targets.keys()[0]]
 	var goal := t("goal_fan") if kind == &"fan" else t("goal_dial") if kind == &"dial" else t("goal_strike") % t("and").join(names)
-	_text(Vector2(40, 58), goal, 30)
-	_text(Vector2(680, 44), "%d / %d  ·  %s" % [level + 1, Levels.ALL.size(), t(data.zone)], 20)
-	for i in Levels.ALL.size():
-		draw_rect(_pip(i), ArtKit.BRASS if i == level else ArtKit.INK if i <= reached else ArtKit.GREY)
-		var p: Dictionary = Levels.ALL[i]
-		if p.has("par"):  # จุดดาวใต้ด่านปริศนา
-			var got := Score.stars(Score.load_best(p.title), p.par)
-			for k in 3:
-				draw_circle(_pip(i).position + Vector2(2 + k * 4.5, 14), 2.0, ArtKit.GOLD if got[k] else Color(ArtKit.GREY, 0.6))
+	_wrapped(Vector2(16, 42), goal, 790, 24)
+	_button(PREV, "◀", ArtKit.PAPER, 16, ArtKit.INK if level > 0 else ArtKit.GREY)
+	_text(Vector2(928, 38), "%d / %d" % [level + 1, Levels.ALL.size()], 22, ArtKit.INK, true)
+	_button(FORWARD, "▶", ArtKit.PAPER, 16, ArtKit.INK if level < reached else ArtKit.GREY)
+	var total := 0
+	var have := 0
+	for d: Dictionary in Levels.ALL:
+		if d.has("par"):
+			total += 3
+			have += Score.stars(Score.load_best(d.title), d.par).count(true)
+	_star(Vector2(1075, 31), true)
+	_text(Vector2(1090, 38), "%d / %d" % [have, total], 18)
 	_button(LANG, "EN" if lang == 0 else "ไทย", ArtKit.PAPER, 15)
+
+func _draw_status() -> void:
+	var i := _current_step()
+	var msg := status
+	if i >= 0 and not won:
+		var s: Array = data.steps[i]
+		var key: String = s[0]
+		if key == "lever":
+			key = "belt"
+		elif key == "turn":
+			key = "put" if board.owner_of(s[2]) == NONE else "turn"
+		elif key == "put" and board.owner_of(s[2]) != NONE:
+			key = "remove"
+		msg = t(key)
+	var bad: bool = not timeline.jam_beats.is_empty()
+	var color := ArtKit.GREEN if won else ArtKit.RED if bad else ArtKit.INK
+	_panel(STATUS)
+	draw_rect(Rect2(STATUS.position, Vector2(7, STATUS.size.y)), ArtKit.GREEN if won else ArtKit.RED if bad else ArtKit.BRASS)
+	_wrapped(STATUS.position + Vector2(18, 30), msg, STATUS.size.x - 26, 18, color)
 
 func _draw_board(beat: int) -> void:
 	var frame := Rect2(ORIGIN, Vector2(Board.SIZE) * CELL)
@@ -576,46 +688,6 @@ func _target_angle(cell: Vector2i, kind: StringName, run: Dictionary) -> float:
 		return turn * PI / 2
 	return 0.0
 
-# "นาฬิกาเป้าหมาย" อยู่ข้างของที่ต้องตี: วงทอง = ต้องโดน, เขียว = โดนแล้ว, ✕ แดง = ผิด
-func _draw_goal(i: int, cell: Vector2i, beat_f: float) -> void:
-	var kind: StringName = board.blocked[cell]
-	var y := clampf(_center(cell).y, 190.0, 450.0)
-	if data.targets.size() > 1:
-		y = 186.0 + i * 222
-	var c := Vector2(776, y)
-	draw_line(_center(cell) + Vector2(38, 0), c + Vector2(-86, 0), Color(ArtKit.INK, 0.35), 3.0)
-	var done := false
-	draw_circle(c, 86, Color("faf3e0"))
-	draw_arc(c, 86, 0, TAU, 64, ArtKit.INK, 2.0, true)
-	if kind == &"fan":
-		var end: Array = timeline.history[24].get(cell + Vector2i.LEFT, [0, 1])
-		done = speeds.has(cell + Vector2i.LEFT) and float(end[0]) / end[1] == data.fans[cell]
-		ArtKit.target(self, &"fan", c, 130, false, _target_angle(cell, &"fan", ghost))
-		_text(c + Vector2(0, -96), t("wanted"), 17, ArtKit.GOLD, true)
-	else:
-		var want: Array = data.targets[cell]
-		var got: Array = hits.get(cell, [])
-		for b in 24:
-			var at := c + Vector2.from_angle(TAU * b / 24 - PI / 2) * 66
-			var near := absf(beat_f - b - 0.5) < 1.0
-			if b in want:
-				if b in got:
-					draw_circle(at, 15 if near else 12, ArtKit.GREEN)
-					draw_polyline([at + Vector2(-6, 0), at + Vector2(-2, 5), at + Vector2(7, -5)], Color.WHITE, 3.0)
-				else:
-					draw_arc(at, 15 if near else 11, 0, TAU, 24, ArtKit.GOLD, 4.0, true)
-			elif b in got:
-				draw_line(at - Vector2(7, 7), at + Vector2(7, 7), ArtKit.RED, 4.0)
-				draw_line(at + Vector2(-7, 7), at + Vector2(7, -7), ArtKit.RED, 4.0)
-			else:
-				draw_circle(at, 2.5, Color(ArtKit.INK, 0.35))
-		draw_line(c, c + Vector2.from_angle(TAU * beat_f / 24 - PI / 2) * 80, ArtKit.RED, 2.0)
-		ArtKit.target(self, kind, c, 54, int(beat_f) in got)
-		var sorted := got.duplicate()
-		sorted.sort()
-		done = sorted == want
-	_text(c + Vector2(0, 110), t(kind) + ("  ✓" if done else ""), 18, ArtKit.GREEN if done else ArtKit.INK, true)
-
 # การ์ด "ชิ้นนี้ทำอะไร" เล่นด้วยตัวจำลองจริง
 func _demo(type: StringName) -> Dictionary:
 	if demos.has(type):
@@ -654,12 +726,11 @@ func _card_type() -> StringName:
 func _draw_card() -> void:
 	var type := _card_type()
 	var info: Array = GuideText.PARTS[type]
-	draw_rect(CARD, Color("faf3e0"))
-	draw_rect(CARD, ArtKit.INK, false, 2.0)
-	_text(Vector2(CARD.get_center().x, 142), info[lang], 26, ArtKit.INK, true)
+	_panel(CARD)
+	_text(Vector2(CARD.get_center().x, 324), info[lang], 20, ArtKit.INK, true)
 	var d := _demo(type)
-	var s := minf(64.0, minf(320.0 / d.size.x, 200.0 / d.size.y))
-	var at := Vector2(CARD.get_center().x - d.size.x * s / 2, 280 - d.size.y * s / 2)
+	var s := minf(52.0, minf(400.0 / d.size.x, 112.0 / d.size.y))
+	var at := Vector2(CARD.get_center().x - d.size.x * s / 2, 390 - d.size.y * s / 2)
 	var beat := int(fposmod(time, CYCLE) / BEAT)
 	draw_set_transform(at)
 	for w: Array in d.spec.get("wall", []):
@@ -675,12 +746,12 @@ func _draw_card() -> void:
 		ArtKit.target(self, kind, at + (Vector2(cell) + Vector2(0.5, 0.5)) * s, s, struck, floorf(v / 24) * PI / 2)
 	if not d.board.levers.is_empty():  # ครึ่งรอบแรกมีหมุด
 		for b in 24:
-			var r := Rect2(CARD.position.x + 34 + b * 12, 392, 10, 12)
+			var r := Rect2(CARD.position.x + 78 + b * 12, 450, 10, 8)
 			draw_rect(r, ArtKit.BRASS if b < 12 else Color(ArtKit.GREY, 0.4))
 			if b == beat:
 				draw_rect(r.grow(2), ArtKit.RED, false, 2.0)
-	_text(Vector2(CARD.get_center().x, 444), info[lang + 2], 19, ArtKit.INK, true)
-	_text(Vector2(CARD.get_center().x, 508), _price_line(type), 14, ArtKit.RED, true)
+	_text(Vector2(CARD.get_center().x, 482), info[lang + 2], 16, ArtKit.INK, true)
+	_text(Vector2(CARD.get_center().x, 540), _price_line(type), 13, ArtKit.RED, true)
 
 func _price(type: StringName) -> String:
 	if Score.LINK_PRICE.has(type):
@@ -700,72 +771,99 @@ func _price_line(type: StringName) -> String:
 func _draw_tray() -> void:
 	for i in data.tools.size():
 		var r := _tool_rect(i)
-		var on: bool = tool == data.tools[i]
+		var type: StringName = data.tools[i]
+		var on: bool = tool == type
 		draw_rect(r, Color("ffe9a8") if on else Color("faf3e0"))
 		draw_rect(r, ArtKit.INK, false, 4.0 if on else 1.5)
-		var type: StringName = data.tools[i]
-		var s := 46.0 / float({&"gear2": 2, &"gear3": 3}.get(type, 1))
-		ArtKit.part(self, r.get_center(), s, type, rot if on else 0)
+		var k := 34.0 / float({&"gear2": 2, &"gear3": 3}.get(type, 1))
+		ArtKit.part(self, r.position + Vector2(66, 28), k, type, rot if on else 0)
 		_text(r.position + Vector2(6, 17), str(i + 1), 13)
 		var price := _price(type)
 		if price != "":
-			_text(r.position + Vector2(56, 68), price, 13, ArtKit.RED, true)
+			_text(r.position + Vector2(110, 18), price, 13, ArtKit.RED, true)
+		_text(r.position + Vector2(66, 67), GuideText.PARTS[type][lang], 13, ArtKit.INK, true)
 
-func _draw_drum(beat_f: float) -> void:
-	if not _has_drum():
-		return
-	for row in _drum_rows():
-		for b in 24:
-			var box := Rect2(DRUM.position + Vector2(b * 22, row * 22), Vector2(20, 20))
-			draw_rect(box, ArtKit.BRASS if b in pins[row] else Color("faf3e0"))
-			draw_rect(box, Color(ArtKit.INK, 0.6 if b % 6 == 0 else 0.25), false, 1.0)
-		_text(Vector2(DRUM.end.x + 8, DRUM.position.y + row * 22 + 16), str(row + 1), 14)
-	var x := DRUM.position.x + beat_f * 22
-	draw_line(Vector2(x, DRUM.position.y - 3), Vector2(x, _drum_area().end.y), ArtKit.RED, 2.0)
+# ไทม์ไลน์: แถวเป้าหมาย (ต้องการ vs ได้จริง) ตามด้วยแถวหมุด
+func _draw_timeline(beat_f: float) -> void:
+	var y := TL.y
+	for cell: Vector2i in data.targets:
+		var kind: StringName = board.blocked[cell]
+		var got: Array = hits.get(cell, [])
+		var sorted := got.duplicate()
+		sorted.sort()
+		var done: bool = kind != &"fan" and sorted == data.targets[cell]
+		_text(Vector2(16, y + 19), t(kind) + ("  ✓" if done else ""), 15, ArtKit.GREEN if done else ArtKit.INK)
+		if kind == &"fan":
+			var end: Array = timeline.history[24].get(cell + Vector2i.LEFT, [0, 1])
+			_text(Vector2(TL.x + 8, y + 19), t("fan_row") % [_num(data.fans[cell] / 24.0), _num(float(end[0]) / end[1] / 24.0)], 15)
+		else:
+			for b in 24:
+				var box := Rect2(TL.x + b * BW, y, BW - 2, RH - 3)
+				var c := box.get_center()
+				draw_rect(box, Color("faf3e0"))
+				draw_rect(box, Color(ArtKit.INK, 0.5 if b % 6 == 0 else 0.15), false, 1.0)
+				var want: bool = b in data.targets[cell]
+				if want and b in got:
+					draw_rect(box.grow(-2), ArtKit.GREEN)
+					draw_polyline([c + Vector2(-6, 0), c + Vector2(-2, 4), c + Vector2(6, -4)], Color.WHITE, 3.0)
+				elif want:
+					draw_arc(c, 8, 0, TAU, 20, ArtKit.GOLD, 3.5, true)
+				elif b in got:
+					draw_line(c - Vector2(6, 6), c + Vector2(6, 6), ArtKit.RED, 3.5)
+					draw_line(c + Vector2(-6, 6), c + Vector2(6, -6), ArtKit.RED, 3.5)
+		y += RH
+	if _has_drum():
+		for row in _drum_rows():
+			_text(Vector2(16, y + 19), t("lever_row") % (row + 1), 15)
+			for b in 24:
+				var box := Rect2(TL.x + b * BW, y, BW - 2, RH - 3)
+				draw_rect(box, ArtKit.BRASS if b in pins[row] else Color("faf3e0"))
+				draw_rect(box, Color(ArtKit.INK, 0.6 if b % 6 == 0 else 0.3), false, 1.0)
+			y += RH
+	for b: int in timeline.jam_beats:
+		draw_rect(Rect2(TL.x + b * BW, TL.y, BW - 2, y - TL.y), Color(ArtKit.RED, 0.25))
+	var x := TL.x + beat_f * BW
+	draw_line(Vector2(x, TL.y - 6), Vector2(x, y), ArtKit.RED, 2.0)
 
-func _draw_footer() -> void:
-	var i := _current_step()
-	var msg := status
-	if i >= 0 and not won:
-		var s: Array = data.steps[i]
-		var key: String = s[0]
-		if key == "lever":
-			key = "belt"
-		elif key == "turn":
-			key = "put" if board.owner_of(s[2]) == NONE else "turn"
-		elif key == "put" and board.owner_of(s[2]) != NONE:
-			key = "remove"
-		msg = t(key)
-	var owned := board.owner_of(_cell_at(get_local_mouse_position()))
-	if i < 0 and not won and owned != NONE and not owned in locked:
-		msg = t("yours")
-	var color := ArtKit.GREEN if won else ArtKit.RED if not timeline.jam_beats.is_empty() else ArtKit.INK
-	_text(Vector2(680, 572), msg, 26 if i >= 0 or won else 19, color)
-	_draw_stars()
-	if level >= 2:  # สองด่านแรกไม่มีปุ่มให้สับสน
-		_button(RESTART, t("again"), ArtKit.PAPER)
-		_button(PLAY, t("pause" if playing else "play"), ArtKit.PAPER)
-		_button(SLOW, t("slow"), ArtKit.BRASS if slow else ArtKit.PAPER)
-		_text(Vector2(680, 708), t("controls"), 12, Color(ArtKit.INK, 0.7))
+func _draw_controls() -> void:
+	_button(PLAY, t("pause" if playing else "play"), ArtKit.PAPER, 15)
+	_button(SLOW, t("slow"), ArtKit.BRASS if slow else ArtKit.PAPER, 15)
+	_button(BACK, "◀", ArtKit.PAPER, 14)
+	_button(STEP, "▶", ArtKit.PAPER, 14)
+	_button(UNDO, t("undo"), ArtKit.PAPER, 15, ArtKit.INK if not undo.is_empty() else ArtKit.GREY)
+	_button(RESTART, t("again"), ArtKit.PAPER, 15)
 	if won:
-		var pulse := 3.0 + 3.0 * sin(Time.get_ticks_msec() / 200.0)
+		var pulse := 2.0 + 2.0 * sin(Time.get_ticks_msec() / 200.0)
 		draw_rect(NEXT.grow(pulse), Color(ArtKit.GREEN, 0.35))
-		_button(NEXT, t("next" if level < Levels.ALL.size() - 1 else "first"), ArtKit.GREEN, 26, Color.WHITE)
+		_button(NEXT, t("next" if level < Levels.ALL.size() - 1 else "first"), ArtKit.GREEN, 24, Color.WHITE)
+	else:
+		_wrapped(Vector2(NEXT.position.x, NEXT.position.y + 18), t("help"), NEXT.size.x, 13, Color(ArtKit.INK, 0.75))
 
-# เป้าดาว 3 แกน โชว์ตั้งแต่ก่อนแก้ได้ ให้รู้ว่ายังทำได้ดีกว่านี้
+# ตารางดาว 3 แกน: ตอนนี้ / ดีสุด / เป้า
 func _draw_stars() -> void:
 	if not data.has("par"):
 		return
+	_panel(TABLE)
+	var x := TABLE.position.x
+	var y := TABLE.position.y
+	for c: Array in [["now", 170], ["best", 240], ["target", 310]]:
+		_text(Vector2(x + c[1], y + 24), t(c[0]), 13, ArtKit.INK, true)
 	var best := Score.load_best(data.title)
-	var got := Score.stars(best, data.par)
+	var got: Array = Score.stars(best, data.par) if data.has("par") else [false, false, false]
 	for i in 3:
 		var key: String = ["cost", "area", "friction"][i]
-		var y := 594.0 + i * 18
-		_star(Vector2(687, y - 5), got[i])
-		_text(Vector2(700, y), t("star_row") % [t(key), _num(now_score.get(key)), _num(best.get(key)), _num(data.par[i])] + ("  ▸" if saved_slots.has(key) else ""), 14,
-			ArtKit.GREEN if got[i] else ArtKit.INK)
-	if won and (record or not got.has(false)):
-		_text(Vector2(1010, 614), t("all_stars" if not got.has(false) else "record"), 16, ArtKit.RED)
+		var at := y + 54 + i * 34
+		if data.has("par"):
+			_star(Vector2(x + 18, at - 6), got[i])
+		_text(Vector2(x + 34, at), t(key), 15)
+		_text(Vector2(x + 170, at), _num(now_score.get(key)), 20, ArtKit.INK, true)
+		if data.has("par"):
+			_text(Vector2(x + 240, at), _num(best.get(key)), 18, ArtKit.GREEN if got[i] else ArtKit.INK, true)
+			_text(Vector2(x + 310, at), "≤ " + _num(data.par[i]), 18, ArtKit.GOLD, true)
+			if saved_slots.has(key):
+				_button(_open_rect(i), t("open"), ArtKit.PAPER, 13)
+	if won and record:
+		_text(Vector2(x + 396, y + 24), t("record"), 13, ArtKit.RED, true)
 
 func _num(v: Variant) -> String:
 	if v == null:
@@ -816,8 +914,9 @@ func _draw_guide() -> void:
 			var k := fposmod(clock / 1.6, 1.0)
 			_pointer(a.lerp(b, smoothstep(0.15, 0.85, k)), k > 0.1 and k < 0.9)
 		"pins":
-			draw_rect(Rect2(DRUM.position, Vector2(12 * 22, 22)).grow(3), glow, false, 5.0)
-			_pointer(DRUM.position + Vector2(10 + fposmod(clock / 2.0, 1.0) * 250, 10), true)
+			var row := _drum_area().position
+			draw_rect(Rect2(row, Vector2(12 * BW, RH)).grow(3), glow, false, 5.0)
+			_pointer(row + Vector2(10 + fposmod(clock / 2.0, 1.0) * 11 * BW, 10), true)
 		_:
 			var n: int = {&"gear2": 2, &"gear3": 3}.get(s[1], 1)
 			var box := Rect2(ORIGIN + Vector2(s[2]) * CELL, Vector2.ONE * CELL * n)

@@ -19,9 +19,17 @@ var seeds := {
 	14: [[[1,2,"gear"],[2,2,"gear"],[3,2,"gear"],[4,2,"gear"],[4,1,"comp",3],[4,0,"gear"],[5,0,"cam"],[6,0,"rod"],[4,3,"gear"],[4,4,"gear"],[4,5,"gear"],[5,5,"cam"],[6,5,"rod"]], [], [], []],
 	15: [[[1,2,"gear"],[2,2,"clutch"],[3,2,"gear"],[4,2,"comp"],[5,2,"cam"],[6,2,"rod"],[2,4,"drum"]], [], [[2,2]], [0,1,2,3,4,5,6,7,8,9,10,11,18,19,20,21,22,23]],
 	16: [[[1,2,"gear"],[2,2,"gear"],[2,1,"clutch",1],[2,0,"gear"],[3,0,"gear"],[4,0,"comp"],[5,0,"cam"],[6,0,"rod"],[2,3,"gear"],[2,4,"gear"],[2,5,"gear"],[3,5,"gear"],[4,5,"comp"],[5,5,"cam"],[6,5,"rod"],[0,0,"drum"]], [], [[2,1]], [0,1,2,3,4,5,6,7,8,9,10,11,18,19,20,21,22,23]],
+	"8b": [[[1,2,"gear"],[2,2,"gear"],[3,2,"clutch"],[4,2,"gear"],[5,2,"gear"],[5,1,"gear"],[5,0,"cam"],[6,0,"rod"],[3,4,"drum"]], [], [[3,2]], [0,1,2,3,4,5,6,7,8,9,10,11]],
+	"9b": [[[1,2,"gear"],[2,2,"clutch"],[3,2,"gear"],[4,2,"gear"],[5,2,"gear"],[5,1,"gear"],[5,3,"gear"],[5,4,"gear"],[5,0,"cam"],[6,0,"rod"],[5,5,"cam"],[6,5,"rod"],[2,4,"drum"]], [], [[2,2]], [0,1,2,3,4,5,6,7,8,9,10,11]],
 }
 var data: Dictionary
 var pins: Array
+var witness := {}  # แกน -> [คะแนน, เครื่อง] ไว้ให้ tools/verify_stars.gd เล่นซ้ำ
+
+func note(m: Dictionary, sc: Dictionary) -> void:
+	for k: String in AXES:
+		if not witness.has(k) or sc[k] < witness[k][0][k]:
+			witness[k] = [sc, copy(m)]
 
 func v(a) -> Vector2i:
 	return Vector2i(int(a[0]), int(a[1]))
@@ -108,9 +116,10 @@ func phase(m: Dictionary) -> bool:
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var n := int(args[0])
+	var id: Variant = args[0] if args[0].ends_with("b") else n
 	var secs := float(args[1]) if args.size() > 1 else 6.0
 	data = Levels.ALL[n - 1]
-	var s: Array = seeds[n]
+	var s: Array = seeds[id]
 	pins = [[], [], [], []]
 	if not s[3].is_empty():
 		var rows: Array = s[3] if s[3][0] is Array else [s[3]]
@@ -132,6 +141,7 @@ func _init() -> void:
 	for axis: String in AXES:
 		var best := copy(start)
 		var best_s := score(best)
+		note(best, best_s)
 		var key := func(x: Dictionary): return x[axis] * 1000.0 + x.cost + x.area + x.friction
 		var cur := copy(best)
 		var cur_k: float = key.call(best_s)
@@ -145,6 +155,7 @@ func _init() -> void:
 			var sc := score(next)
 			since += 1
 			if not sc.is_empty():
+				note(next, sc)
 				for k: String in AXES:
 					par[k] = minf(par.get(k, sc[k]), sc[k])
 			if not sc.is_empty() and key.call(sc) <= cur_k:
@@ -160,5 +171,12 @@ func _init() -> void:
 				since = 0
 		par[axis] = minf(par.get(axis, best_s[axis]), best_s[axis])
 		examples[axis] = best_s
+	var file := ConfigFile.new()
+	file.load("res://tools/par_solutions.cfg")
+	for k: String in AXES:
+		var old: Array = file.get_value(data.title, k, [])
+		if old.is_empty() or witness[k][0][k] < old[0][k]:
+			file.set_value(data.title, k, witness[k] + [pins])
+	file.save("res://tools/par_solutions.cfg")
 	print("PAR ", n, " ", data.title, " ", par, " | ", examples)
 	quit()
