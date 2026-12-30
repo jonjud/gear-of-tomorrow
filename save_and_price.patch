@@ -1,0 +1,184 @@
+diff --git a/scripts/board_view.gd b/scripts/board_view.gd
+index 026640f..32ed51b 100644
+--- a/scripts/board_view.gd
++++ b/scripts/board_view.gd
+@@ -17,6 +17,7 @@ const SLOW := Rect2(890, 640, 90, 40)
+ const LANG := Rect2(1180, 22, 62, 34)
+ const CARD := Rect2(884, 100, 356, 420)
+ const PROGRESS := "user://progress.cfg"
++const MACHINES := "user://machines.cfg"  # เครื่องของผู้เล่น: ล่าสุด + ดีสุดแต่ละแกน
+ const DRAGS := [&"pulley", &"drum", &"bevel", &"sprocket", &"dynamo"]
+ 
+ var board: Board
+@@ -37,6 +38,7 @@ var ghost := {}     # เฉลยของด่านใบพัด ไว้
+ var status := ""
+ var now_score := {}   # คะแนนของเครื่องที่ชนะอยู่ตอนนี้
+ var record := false
++var saved_slots := {}  # แกนที่มีเครื่องสถิติเก็บไว้
+ var won := false
+ var time := 0.0
+ var last_beat := -1
+@@ -96,6 +98,7 @@ func _load_level(n: int) -> void:
+ 	won = false
+ 	record = false
+ 	timeline = {}
++	_restore("last")
+ 	_make_ghost()
+ 	_refresh()
+ 	_save_progress()
+@@ -127,6 +130,68 @@ func _make_ghost() -> void:
+ 			"pins": p[0] = range(12)
+ 	ghost = Timeline.run(SOURCE, b.links(), p)
+ 
++# ---------- บันทึกเครื่อง (เฉพาะด่านปริศนา) ----------
++func _machine_file() -> ConfigFile:
++	var file := ConfigFile.new()
++	file.load(MACHINES)
++	return file
++
++func _snapshot() -> Dictionary:
++	var parts := []
++	for cell: Vector2i in board.parts:
++		if not cell in locked:
++			var p: Dictionary = board.parts[cell]
++			parts.append([cell, p.type, p.rot])
++	var rows: Array = board.levers.map(func(l): return board.parts[l.clutch].row)
++	return {"parts": parts, "belts": board.belts.duplicate(true), "levers": board.levers.duplicate(true),
++		"rows": rows, "pins": pins.duplicate(true), "score": now_score.duplicate()}
++
++func _store(slot: String) -> void:
++	if not data.has("par"):
++		return
++	var file := _machine_file()
++	file.set_value(data.title, slot, _snapshot())
++	file.save(MACHINES)
++
++func _store_best() -> void:
++	var file := _machine_file()
++	for key: String in ["cost", "area", "friction"]:
++		var old: Dictionary = file.get_value(data.title, key, {})
++		if old.is_empty() or now_score[key] < old.score[key] - 0.001:
++			_store(key)
++
++func _clear_last() -> void:
++	var file := _machine_file()
++	if file.has_section_key(data.title, "last"):
++		file.erase_section_key(data.title, "last")
++		file.save(MACHINES)
++
++# แทนเครื่องบนกระดานด้วยเครื่องที่บันทึกไว้
++func _restore(slot: String) -> bool:
++	if not data.has("par"):
++		return false
++	var saved: Dictionary = _machine_file().get_value(data.title, slot, {})
++	if saved.is_empty():
++		return false
++	locked = []
++	board = _fresh_board(locked)
++	for p: Array in saved.parts:
++		board.place(p[0], p[1], p[2])
++	board.belts = saved.belts.duplicate(true)
++	board.levers = saved.levers.duplicate(true)
++	for i in board.levers.size():
++		board.parts[board.levers[i].clutch].row = saved.rows[i]
++	pins = saved.pins.duplicate(true)
++	won = false
++	return true
++
++# แถวคะแนนที่คลิกเพื่อเปิดเครื่องสถิติ
++func _best_row(m: Vector2) -> String:
++	for i in 3:
++		if Rect2(680, 580 + i * 18, 320, 18).has_point(m):
++			return ["cost", "area", "friction"][i]
++	return ""
++
+ # ---------- คำนวณ ----------
+ func _refresh() -> void:
+ 	var was_won := won
+@@ -192,8 +257,16 @@ func _refresh() -> void:
+ 	now_score = {}
+ 	if not was_won:
+ 		record = false
++	now_score = Score.of(board, locked, speeds)  # โชว์ราคาสดระหว่างต่อ
++	_store("last")
++	if won:
++		_store_best()
++	saved_slots = {}
++	var file := _machine_file()
++	for key: String in ["cost", "area", "friction"]:
++		if data.has("par") and file.has_section_key(data.title, key):
++			saved_slots[key] = true
+ 	if won:
+-		now_score = Score.of(board, locked, speeds)
+ 		var old := Score.load_best(data.title)
+ 		for key: String in old:
+ 			if now_score[key] < old[key] - 0.001:
+@@ -295,7 +368,12 @@ func _mouse(event: InputEventMouseButton) -> void:
+ 	if won and NEXT.has_point(m):
+ 		_load_level((level + 1) % Levels.ALL.size())
+ 	elif RESTART.has_point(m):
++		_clear_last()
+ 		_load_level(level)
++	elif _best_row(m) != "":
++		if _restore(_best_row(m)):
++			_play("place")
++			_refresh()
+ 	elif PLAY.has_point(m):
+ 		playing = not playing
+ 	elif SLOW.has_point(m):
+@@ -602,6 +680,22 @@ func _draw_card() -> void:
+ 			if b == beat:
+ 				draw_rect(r.grow(2), ArtKit.RED, false, 2.0)
+ 	_text(Vector2(CARD.get_center().x, 444), info[lang + 2], 19, ArtKit.INK, true)
++	_text(Vector2(CARD.get_center().x, 508), _price_line(type), 14, ArtKit.RED, true)
++
++func _price(type: StringName) -> String:
++	if Score.LINK_PRICE.has(type):
++		return "$%d" % Score.LINK_PRICE[type]
++	return "$%d" % Score.PRICE[type] if Score.PRICE.has(type) else ""
++
++func _price_line(type: StringName) -> String:
++	if type == &"drum":
++		return t("price_drum")
++	if type == &"pulley":
++		return t("price_belt") % Score.LINK_PRICE[type]
++	if not Score.PRICE.has(type):
++		return ""
++	var n: int = {&"gear2": 2, &"gear3": 3}.get(type, 1)
++	return t("price_part") % [Score.PRICE[type], n * n, _num(Score.FRICTION.get(type, 1.0))]
+ 
+ func _draw_tray() -> void:
+ 	for i in data.tools.size():
+@@ -613,6 +707,9 @@ func _draw_tray() -> void:
+ 		var s := 46.0 / float({&"gear2": 2, &"gear3": 3}.get(type, 1))
+ 		ArtKit.part(self, r.get_center(), s, type, rot if on else 0)
+ 		_text(r.position + Vector2(6, 17), str(i + 1), 13)
++		var price := _price(type)
++		if price != "":
++			_text(r.position + Vector2(56, 68), price, 13, ArtKit.RED, true)
+ 
+ func _draw_drum(beat_f: float) -> void:
+ 	if not _has_drum():
+@@ -665,7 +762,7 @@ func _draw_stars() -> void:
+ 		var key: String = ["cost", "area", "friction"][i]
+ 		var y := 594.0 + i * 18
+ 		_star(Vector2(687, y - 5), got[i])
+-		_text(Vector2(700, y), t("star_row") % [t(key), _num(now_score.get(key)), _num(best.get(key)), _num(data.par[i])], 14,
++		_text(Vector2(700, y), t("star_row") % [t(key), _num(now_score.get(key)), _num(best.get(key)), _num(data.par[i])] + ("  ▸" if saved_slots.has(key) else ""), 14,
+ 			ArtKit.GREEN if got[i] else ArtKit.INK)
+ 	if won and (record or not got.has(false)):
+ 		_text(Vector2(1010, 614), t("all_stars" if not got.has(false) else "record"), 16, ArtKit.RED)
+diff --git a/scripts/guide_text.gd b/scripts/guide_text.gd
+index 74b0518..58f8dc3 100644
+--- a/scripts/guide_text.gd
++++ b/scripts/guide_text.gd
+@@ -33,6 +33,9 @@ const UI := {
+ 	"open_loop": ["ครบรอบแล้ว ลูกเบี้ยวไม่กลับท่าเดิม", "The cam does not end where it started"],
+ 	"won": ["สำเร็จ! เครื่องของคุณเดินแล้ว", "Solved! Your machine works"],
+ 	"cost": ["ต้นทุน", "Cost"],
++	"price_part": ["ราคา $%d · พื้นที่ %d ช่อง · ฝืด %s × ความเร็ว", "Price $%d · area %d · friction %s × speed"],
++	"price_belt": ["สายละ $%d (รอกฟรี) · พื้นที่ 2 ช่อง · ฝืด 0.5", "$%d per belt (pulleys free) · area 2 · friction 0.5"],
++	"price_drum": ["กระบอกฟรี · ก้านละ $3 + ช่องละ $1", "Drum free · each lever $3 + $1 per cell"],
+ 	"area": ["พื้นที่", "Area"],
+ 	"friction": ["ความฝืด", "Friction"],
+ 	"star_row": ["%s  ตอนนี้ %s · ดีสุด %s · ดาว ≤ %s", "%s  now %s · best %s · star ≤ %s"],
