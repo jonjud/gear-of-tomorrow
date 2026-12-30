@@ -1,0 +1,252 @@
+diff --git a/scripts/board_view.gd b/scripts/board_view.gd
+index 39cf41f..4d1eb07 100644
+--- a/scripts/board_view.gd
++++ b/scripts/board_view.gd
+@@ -58,6 +58,7 @@ var demos := {}
+ var undo: Array = []
+ var press := NONE     # กดค้างบนชิ้นของตัวเอง: ลาก = ย้าย, ปล่อยที่เดิม = หมุน
+ var erasing := false
++var problem_cell := NONE  # ช่องที่ต้องแก้ ไว้ตีกรอบบนกระดาน
+ 
+ func _ready() -> void:
+ 	var file := ConfigFile.new()
+@@ -233,6 +234,7 @@ func _refresh() -> void:
+ 	hits.clear()
+ 	var list := []
+ 	var problems: Array[String] = []
++	var spots: Array[Vector2i] = []  # คู่กับ problems
+ 	for target: Vector2i in data.targets:
+ 		var kind: StringName = board.blocked[target]
+ 		var label := t(kind)
+@@ -244,23 +246,30 @@ func _refresh() -> void:
+ 			var end: Array = timeline.history[24].get(rod, [0, 1])
+ 			if not speeds.has(rod):
+ 				problems.append(t("fan_power"))
++				spots.append(rod)
+ 			elif float(end[0]) / end[1] != data.fans[target]:
+ 				problems.append(t("fan_wrong"))
++				spots.append(rod)
+ 		elif kind == &"dial":  # เจนีวาติดหน้าปัดเลย ไม่ใช้ก้าน
+ 			if r.get("type") != &"geneva" or not speeds.has(rod):
+ 				problems.append(t("dial_need"))
++				spots.append(rod)
+ 				continue
+ 			var g := {"cam": rod, "offset": r.rot * 6, "lobes": 1, "want": data.targets[target]}
+ 			list.append(g)
+ 			hits[target] = Cam.strikes(timeline.history, rod, g.offset, 1)
+ 			if hits[target] != g.want:
+ 				problems.append(t("wrong") % label)
++				spots.append(target)
+ 		elif r.get("type") != &"rod" or r.rot % 2 != 0:
+ 			problems.append(t("need_rod") % label)
++			spots.append(rod)
+ 		elif c.get("type") not in [&"cam", &"cam1"]:
+ 			problems.append(t("need_cam") % label)
++			spots.append(cam)
+ 		elif not speeds.has(cam) or not timeline.history[0].has(cam):
+ 			problems.append(t("no_power") % label)
++			spots.append(cam)
+ 		else:
+ 			var lobes := 1 if c.type == &"cam1" else 2
+ 			var goal := {"cam": cam, "offset": c.rot * 6, "lobes": lobes, "want": data.targets[target]}
+@@ -271,18 +280,22 @@ func _refresh() -> void:
+ 			if got != data.targets[target]:
+ 				var extra := got.any(func(b): return not b in data.targets[target])
+ 				problems.append(t("wrong" if extra else "missed") % label)
++				spots.append(target)
+ 	won = problems.is_empty() and timeline.jam_beats.is_empty() and Contract.check(timeline, list).win
+ 	for cell: Vector2i in board.parts:
+ 		if board.parts[cell].type in [&"clutch", &"rev", &"two"] and board.parts[cell].row == Board.NO_LEVER:
+ 			problems.push_front(t("no_lever"))
++			spots.push_front(cell)
++	problem_cell = NONE
+ 	if won:
+ 		status = t("won")
+ 	elif not timeline.jam_beats.is_empty():
+-		status = t("jam")
++		status = t("jam") % (timeline.jam_beats[0] + 1)
+ 	elif problems.is_empty():
+ 		status = t("open_loop")
+ 	else:
+ 		status = problems[0]
++		problem_cell = spots[0]
+ 	if not timeline.jam_beats.is_empty() and not was_jammed:
+ 		_play("jam")
+ 	now_score = {}
+@@ -445,8 +458,11 @@ func _mouse(event: InputEventMouseButton) -> void:
+ 	elif won and NEXT.has_point(m):
+ 		_load_level((level + 1) % Levels.ALL.size())
+ 	elif RESTART.has_point(m):
++		var keep := undo.duplicate()
++		keep.append(_snapshot())
+ 		_clear_last()
+ 		_load_level(level)
++		undo = keep
+ 	elif UNDO.has_point(m):
+ 		_undo()
+ 	elif PLAY.has_point(m):
+@@ -532,7 +548,8 @@ func _drum_area() -> Rect2:
+ 	return Rect2(TL + Vector2(0, data.targets.size() * RH), Vector2(24 * BW, _drum_rows() * RH))
+ 
+ func _tool_rect(i: int) -> Rect2:
+-	return Rect2(16, 70 + i * 81, 132, 75)
++	var step := minf(81.0, 486.0 / data.tools.size())
++	return Rect2(16, 70 + i * step, 132, step - 6)
+ 
+ # ชิ้นที่หมุนแล้วมีผล: มีกี่ท่าที่ต่างกัน
+ func _turns(type: StringName) -> int:
+@@ -595,6 +612,7 @@ func _draw() -> void:
+ 	_draw_tray()
+ 	_draw_timeline(beat_f)
+ 	_draw_controls()
++	_draw_problem()
+ 	_draw_hover()
+ 	_draw_guide()
+ 
+@@ -604,7 +622,8 @@ func _draw_header() -> void:
+ 		names.append(t(board.blocked[cell]) if lang == 0 else t(board.blocked[cell]).to_lower())
+ 	var kind: StringName = board.blocked[data.targets.keys()[0]]
+ 	var goal := t("goal_fan") if kind == &"fan" else t("goal_dial") if kind == &"dial" else t("goal_strike") % t("and").join(names)
+-	_wrapped(Vector2(16, 42), goal, 790, 24)
++	_wrapped(Vector2(16, 34), goal, 790, 23)
++	_text(Vector2(16, 58), t("how_fan" if kind == &"fan" else "how"), 14, Color(ArtKit.INK, 0.8))
+ 	_button(PREV, "◀", ArtKit.PAPER, 16, ArtKit.INK if level > 0 else ArtKit.GREY)
+ 	_text(Vector2(928, 38), "%d / %d" % [level + 1, Levels.ALL.size()], 22, ArtKit.INK, true)
+ 	_button(FORWARD, "▶", ArtKit.PAPER, 16, ArtKit.INK if level < reached else ArtKit.GREY)
+@@ -618,6 +637,16 @@ func _draw_header() -> void:
+ 	_text(Vector2(1090, 38), "%d / %d" % [have, total], 18)
+ 	_button(LANG, "EN" if lang == 0 else "ไทย", ArtKit.PAPER, 15)
+ 
++# กรอบกะพริบบนช่องที่ต้องแก้ ให้ข้อความกับกระดานชี้ที่เดียวกัน
++func _draw_problem() -> void:
++	if won or problem_cell == NONE or _current_step() >= 0:
++		return
++	var owned := board.owner_of(problem_cell)
++	var n: int = board.parts[owned].size if owned != NONE else 1
++	var at := owned if owned != NONE else problem_cell
++	var pulse := 0.55 + 0.45 * sin(Time.get_ticks_msec() / 180.0)
++	draw_rect(Rect2(ORIGIN + Vector2(at) * CELL, Vector2.ONE * CELL * n).grow(-2), Color(ArtKit.RED, pulse), false, 4.0)
++
+ func _draw_status() -> void:
+ 	var i := _current_step()
+ 	var msg := status
+@@ -631,6 +660,8 @@ func _draw_status() -> void:
+ 		elif key == "put" and board.owner_of(s[2]) != NONE:
+ 			key = "remove"
+ 		msg = t(key)
++		if key == "put":
++			msg = msg % GuideText.PARTS[s[1]][lang]
+ 	var bad: bool = not timeline.jam_beats.is_empty()
+ 	var color := ArtKit.GREEN if won else ArtKit.RED if bad else ArtKit.INK
+ 	_panel(STATUS)
+@@ -751,7 +782,8 @@ func _draw_card() -> void:
+ 			if b == beat:
+ 				draw_rect(r.grow(2), ArtKit.RED, false, 2.0)
+ 	_text(Vector2(CARD.get_center().x, 482), info[lang + 2], 16, ArtKit.INK, true)
+-	_text(Vector2(CARD.get_center().x, 540), _price_line(type), 13, ArtKit.RED, true)
++	if data.has("par"):
++		_text(Vector2(CARD.get_center().x, 540), _price_line(type), 13, ArtKit.RED, true)
+ 
+ func _price(type: StringName) -> String:
+ 	if Score.LINK_PRICE.has(type):
+@@ -775,13 +807,13 @@ func _draw_tray() -> void:
+ 		var on: bool = tool == type
+ 		draw_rect(r, Color("ffe9a8") if on else Color("faf3e0"))
+ 		draw_rect(r, ArtKit.INK, false, 4.0 if on else 1.5)
+-		var k := 34.0 / float({&"gear2": 2, &"gear3": 3}.get(type, 1))
+-		ArtKit.part(self, r.position + Vector2(66, 28), k, type, rot if on else 0)
++		var k := minf(34.0, r.size.y - 31) / float({&"gear2": 2, &"gear3": 3}.get(type, 1))
++		ArtKit.part(self, r.position + Vector2(66, r.size.y * 0.39), k, type, rot if on else 0)
+ 		_text(r.position + Vector2(6, 17), str(i + 1), 13)
+ 		var price := _price(type)
+-		if price != "":
++		if price != "" and data.has("par"):
+ 			_text(r.position + Vector2(110, 18), price, 13, ArtKit.RED, true)
+-		_text(r.position + Vector2(66, 67), GuideText.PARTS[type][lang], 13, ArtKit.INK, true)
++		_text(r.position + Vector2(66, r.size.y - 8), GuideText.PARTS[type][lang], 13, ArtKit.INK, true)
+ 
+ # ไทม์ไลน์: แถวเป้าหมาย (ต้องการ vs ได้จริง) ตามด้วยแถวหมุด
+ func _draw_timeline(beat_f: float) -> void:
+@@ -792,7 +824,10 @@ func _draw_timeline(beat_f: float) -> void:
+ 		var sorted := got.duplicate()
+ 		sorted.sort()
+ 		var done: bool = kind != &"fan" and sorted == data.targets[cell]
+-		_text(Vector2(16, y + 19), t(kind) + ("  ✓" if done else ""), 15, ArtKit.GREEN if done else ArtKit.INK)
++		var label := t(kind)
++		if kind != &"fan":
++			label += "  %d/%d" % [data.targets[cell].filter(func(b): return b in got).size(), data.targets[cell].size()]
++		_text(Vector2(16, y + 19), label + ("  ✓" if done else ""), 15, ArtKit.GREEN if done else ArtKit.INK)
+ 		if kind == &"fan":
+ 			var end: Array = timeline.history[24].get(cell + Vector2i.LEFT, [0, 1])
+ 			_text(Vector2(TL.x + 8, y + 19), t("fan_row") % [_num(data.fans[cell] / 24.0), _num(float(end[0]) / end[1] / 24.0)], 15)
+@@ -803,6 +838,8 @@ func _draw_timeline(beat_f: float) -> void:
+ 				draw_rect(box, Color("faf3e0"))
+ 				draw_rect(box, Color(ArtKit.INK, 0.5 if b % 6 == 0 else 0.15), false, 1.0)
+ 				var want: bool = b in data.targets[cell]
++				if b % 6 == 0 and not want and not b in got:
++					_text(c + Vector2(0, 4), str(b + 1), 11, Color(ArtKit.INK, 0.55), true)
+ 				if want and b in got:
+ 					draw_rect(box.grow(-2), ArtKit.GREEN)
+ 					draw_polyline([c + Vector2(-6, 0), c + Vector2(-2, 4), c + Vector2(6, -4)], Color.WHITE, 3.0)
+@@ -822,6 +859,10 @@ func _draw_timeline(beat_f: float) -> void:
+ 			y += RH
+ 	for b: int in timeline.jam_beats:
+ 		draw_rect(Rect2(TL.x + b * BW, TL.y, BW - 2, y - TL.y), Color(ArtKit.RED, 0.25))
++	if y + 18 <= 720:
++		_text(Vector2(TL.x, y + 14), t("legend_fan" if board.blocked[data.targets.keys()[0]] == &"fan" else "legend"), 12, Color(ArtKit.INK, 0.8))
++	if board.blocked[data.targets.keys()[0]] == &"fan":  # ไม่มีช่องจังหวะ ไม่ต้องมีเข็ม
++		return
+ 	var x := TL.x + beat_f * BW
+ 	draw_line(Vector2(x, TL.y - 6), Vector2(x, y), ArtKit.RED, 2.0)
+ 
+diff --git a/scripts/guide_text.gd b/scripts/guide_text.gd
+index b27034f..2f43a19 100644
+--- a/scripts/guide_text.gd
++++ b/scripts/guide_text.gd
+@@ -4,10 +4,14 @@ extends RefCounted
+ # ภาษาไทยขึ้นบรรทัดเองด้วย \n เพราะตัดคำอัตโนมัติไม่สวย
+ 
+ const UI := {
+-	"goal_strike": ["ต่อเครื่องให้ตี%s ตรงวง ◯ สีทอง", "Build it: hit the %s on the golden ◯"],
++	"legend_fan": ["นับว่าใบพัดหมุนกี่รอบ ในเวลา 1 รอบของเครื่อง", "Fan turns counted over one machine cycle"],
++	"legend": ["เส้นแดง = เวลาตอนนี้  ·  วงทอง = ต้องดังตรงนี้  ·  ช่องเขียว ✓ = ถูก  ·  ✕ แดง = ดังผิดจังหวะ", "Red line = now  ·  Gold ring = sound here  ·  Green ✓ = right  ·  Red ✕ = wrong beat"],
++	"how_fan": ["ส่งแรงจากต้นกำลังไปให้ถึงใบพัด", "Carry power from the source to the fan"],
++	"how": ["ส่งแรงจากต้นกำลังไปให้ถึง  ·  แถบล่างคือเวลา 1 รอบของเครื่อง", "Carry power from the source  ·  The bottom strip is one machine cycle"],
++	"goal_strike": ["เป้าหมาย: ให้%sดังตรงจังหวะวงทอง", "Goal: make the %s sound on the gold rings"],
+ 	"and": ["กับ", " and "],
+-	"goal_fan": ["ต่อเครื่องให้ใบพัดหมุนเหมือนตัวอย่าง", "Build it: spin the fan like the sample"],
+-	"goal_dial": ["ต่อเครื่องให้หน้าปัดเดินตรงวง ◯ สีทอง", "Build it: step the dial on the golden ◯"],
++	"goal_fan": ["เป้าหมาย: ให้ใบพัดหมุนเท่าตัวอย่าง", "Goal: spin the fan like the sample"],
++	"goal_dial": ["เป้าหมาย: ให้หน้าปัดขยับตรงจังหวะวงทอง", "Goal: step the dial on the gold rings"],
+ 	"yours": ["คลิกเพื่อหมุน  ·  คลิกขวาเพื่อรื้อ", "Click to turn  ·  Right click to remove"],
+ 	"better": ["ลองแก้อีกรอบให้ถูกลง เล็กลง ฝืดน้อยลง (ยิ่งน้อยยิ่งดี)", "Try again: cheaper, smaller, smoother (lower is better)"],
+ 	"first": ["กลับด่านแรก  ▶", "First level  ▶"],
+@@ -15,21 +19,21 @@ const UI := {
+ 	"Zone 2: Clock Tower": ["หอนาฬิกา", "Clock Tower"],
+ 	"Zone 3: Textile Mill": ["โรงงานทอ", "Textile Mill"],
+ 	"Zone 4: Power Station": ["สถานีไฟฟ้า", "Power Station"],
+-	"put": ["คลิกตรงเงาสีเขียว", "Click the green shadow"],
+-	"turn": ["ผิดจังหวะ! คลิกซ้ำเพื่อหมุน", "Off beat! Click again to turn it"],
++	"put": ["วาง%s ตรงช่องสีเขียว", "Place the %s on the green square"],
++	"turn": ["ยังผิดจังหวะ คลิกชิ้นเดิมอีกครั้งเพื่อหมุน", "Off beat. Click it again to turn it"],
+ 	"belt": ["กดค้าง แล้วลากตามมือ", "Hold and drag, follow the hand"],
+ 	"pins": ["คลิกหรือลากปักหมุดตามมือ", "Click or drag to set pins"],
+ 	"remove": ["คลิกขวาเพื่อรื้อชิ้นนี้ออก", "Right click to remove this"],
+-	"no_power": ["%s: ยังไม่มีแรงมาถึง ต่อจากต้นกำลังให้ถึงลูกเบี้ยว", "%s: no power yet. Connect the source to the cam"],
+-	"need_rod": ["%s: วางก้านกระทุ้ง (แนวนอน) ตรงเส้นประด้านซ้าย", "%s: put a flat rod in the dashed box on its left"],
+-	"need_cam": ["%s: วางลูกเบี้ยวไว้ทางซ้ายของก้าน", "%s: put a cam left of the rod"],
++	"no_power": ["%s: ลูกเบี้ยวยังไม่หมุน ต่อแรงไปให้ถึง", "%s: the cam has no power yet"],
++	"need_rod": ["%s: วางก้านกระทุ้งแนวนอน ในกรอบแดง", "%s: put a flat rod in the red box"],
++	"need_cam": ["%s: วางลูกเบี้ยว ในกรอบแดง", "%s: put a cam in the red box"],
+ 	"missed": ["%s: ยังไม่โดนครบทุกวงทอง", "%s: some golden circles are still empty"],
+ 	"wrong": ["%s: ตีผิดจังหวะ (ดู ✕ สีแดง)", "%s: wrong beat (see the red ✕)"],
+-	"fan_power": ["ใบพัด: ยังไม่มีแรงมาถึงช่องทางซ้าย", "Fan: the part on its left has no power"],
++	"fan_power": ["ใบพัด: ต่อแรงไปให้ถึงกรอบแดง", "Fan: bring power to the red box"],
+ 	"fan_wrong": ["ใบพัด: ยังหมุนไม่เหมือนตัวอย่าง", "Fan: not spinning like the sample yet"],
+ 	"dial_need": ["หน้าปัด: วางเจนีวาที่มีแรงไว้ทางซ้าย", "Dial: put a powered geneva on its left"],
+ 	"no_lever": ["คลัตช์ยังไม่มีก้านสั่ง ลากจากกระบอกหมุดไปหามัน", "Drag from the drum to the clutch to control it"],
+-	"jam": ["ติดขัด! มีสองทางที่หมุนขัดกัน", "Jammed! Two paths disagree"],
++	"jam": ["ติดขัดที่จังหวะ %d: สองทางหมุนขัดกัน", "Jammed on beat %d: two paths disagree"],
+ 	"open_loop": ["ครบรอบแล้ว ลูกเบี้ยวไม่กลับท่าเดิม", "The cam does not end where it started"],
+ 	"won": ["สำเร็จ! เครื่องของคุณเดินแล้ว", "Solved! Your machine works"],
+ 	"cost": ["ต้นทุน", "Cost"],
