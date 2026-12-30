@@ -3,10 +3,12 @@ extends RefCounted
 # คะแนน 3 แกน (น้อย = ดี) นับเฉพาะของที่ผู้เล่นวางเอง ตัวเลขรอจูน
 
 const PRICE := {&"gear": 1, &"gear2": 2, &"gear3": 3, &"cam": 2, &"cam1": 10, &"rod": 1,
-	&"clutch": 2, &"rev": 3, &"two": 4, &"comp": 3, &"worm": 5, &"geneva": 6, &"diff": 12}
-const LINK_PRICE := {&"pulley": 10, &"bevel": 8, &"sprocket": 8, &"dynamo": 20}
-const FRICTION := {&"gear2": 1.5, &"gear3": 2.0, &"worm": 4.0, &"diff": 3.0, &"pulley": 0.5}
-const PATH := "user://best.cfg"
+	&"clutch": 2, &"rev": 3, &"two": 4, &"comp": 3, &"worm": 5, &"geneva": 6, &"diff": 12,
+	&"pulley": 1, &"bevel": 1, &"sprocket": 1, &"dynamo": 1, &"motor": 1}  # ห้ามมีชิ้นไหนฟรี
+const LINK_PRICE := {&"pulley": 8, &"bevel": 6, &"sprocket": 6, &"dynamo": 18}
+const FRICTION := {&"gear2": 1.5, &"gear3": 2.0, &"worm": 4.0, &"diff": 3.0}
+const BELTED_FRICTION := 0.5  # รอกลื่นกว่าเฉพาะตอนมีสายจริง
+const PATH := "user://best2.cfg"
 
 static func of(board: Board, locked: Array, speeds: Dictionary) -> Dictionary:
 	var s := {"cost": 0.0, "area": 0.0, "friction": 0.0}
@@ -17,7 +19,8 @@ static func of(board: Board, locked: Array, speeds: Dictionary) -> Dictionary:
 		s.cost += PRICE.get(part.type, 0)
 		s.area += part.size * part.size
 		if speeds.has(cell):
-			s.friction += FRICTION.get(part.type, 1.0) * absf(float(speeds[cell][0]) / speeds[cell][1])
+			var belted: bool = part.type == &"pulley" and board.belts.any(func(l): return cell in l)
+			s.friction += (BELTED_FRICTION if belted else FRICTION.get(part.type, 1.0)) * absf(float(speeds[cell][0]) / speeds[cell][1])
 	for belt: Array in board.belts:
 		if not (belt[0] in locked and belt[1] in locked):
 			s.cost += LINK_PRICE[board.parts[belt[0]].type]
